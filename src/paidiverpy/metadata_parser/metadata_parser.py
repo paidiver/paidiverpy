@@ -156,7 +156,7 @@ class MetadataParser:
     def export_metadata(
         self,
         output_format: str = "csv",
-        output_path: str = "metadata",
+        output_path: str | Path = "metadata",
         metadata: pd.DataFrame | None = None,
         dataset_metadata: dict[str, Any] | None = None,
         from_step: int = -1,
@@ -166,7 +166,8 @@ class MetadataParser:
         Args:
             output_format (str, optional): Format of the output file. It can be
         "csv", "json", "IFDO", or "croissant". Defaults to "csv".
-            output_path (str, optional): Path to the output file. Defaults to "metadata".
+            output_path (str | Path, optional): File path or stem, existing directory, or directory path ending in "/".
+                Defaults to "metadata".
             metadata (pd.DataFrame, optional): Metadata DataFrame. Defaults to None.
             dataset_metadata (dict, optional): Dataset metadata. Defaults to None.
             from_step (int, optional): Step from which to export metadata. Defaults to None, which means last step.
@@ -406,14 +407,14 @@ class MetadataParser:
 
     @staticmethod
     def convert_metadata_to(
-        dataset_metadata: dict[str, Any], metadata: pd.DataFrame, output_path: str, output_format: str, from_step: int = -1
+        dataset_metadata: dict[str, Any], metadata: pd.DataFrame, output_path: str | Path, output_format: str, from_step: int = -1
     ) -> None:
         """Convert metadata to specified format.
 
         Args:
             dataset_metadata (dict): Dataset metadata.
             metadata (pd.DataFrame): Metadata to convert.
-            output_path (str): Path to save the converted metadata.
+            output_path (str | Path): File path or stem, existing directory, or directory path ending in "/".
             output_format (str): Type of metadata to convert to. It can be "csv",
         "json", "IFDO", or "croissant".
             from_step (int): Step to filter metadata. Default is -1, which means the last step.
@@ -425,20 +426,34 @@ class MetadataParser:
             metadata = metadata.drop(columns=["point"], errors="ignore")
         empty_cols = metadata.columns[metadata.isna().all()]
         metadata = metadata.drop(columns=empty_cols)
-        if output_format.lower() in ["csv", "json"]:
-            output_path = f"{output_path}.{output_format}"
-            metadata = MetadataParser.group_metadata_and_dataset_metadata(metadata, dataset_metadata)
-            metadata.to_csv(output_path, index=False) if output_format == "csv" else metadata.to_json(output_path, orient="records")
-        elif output_format.lower() == "ifdo":
-            output_path = f"{output_path}.json"
-            convert_to_ifdo(dataset_metadata, metadata, output_path)
-        elif output_format.lower() == "croissant":
-            # output_path = f"{output_path}.json"
-            # convert_to_croissant(dataset_metadata, metadata, output_path)
+        output_format = output_format.lower()
+        if output_format == "croissant":
             msg = "Croissant format is not implemented yet."
             raise NotImplementedError(msg)
-        else:
+        if output_format not in {"csv", "json", "ifdo"}:
             raise_value_error(f"Unsupported output format: {output_format}")
+
+        extension = ".csv" if output_format == "csv" else ".json"
+        destination: str | Path
+        if path_is_remote(output_path) and output_format in {"csv", "json"}:
+            destination = str(output_path)
+            if destination.endswith("/"):
+                destination += "metadata"
+            if not destination.lower().endswith(extension):
+                destination += extension
+        else:
+            destination = Path(output_path).expanduser()
+            if str(output_path).endswith("/") or destination.is_dir():
+                destination = destination / f"metadata{extension}"
+            elif destination.suffix.lower() != extension:
+                destination = destination.with_name(f"{destination.name}{extension}")
+            destination.parent.mkdir(parents=True, exist_ok=True)
+
+        if output_format == "ifdo":
+            convert_to_ifdo(dataset_metadata, metadata, str(destination))
+        else:
+            metadata = MetadataParser.group_metadata_and_dataset_metadata(metadata, dataset_metadata)
+            metadata.to_csv(destination, index=False) if output_format == "csv" else metadata.to_json(destination, orient="records")
 
     @staticmethod
     def group_metadata_and_dataset_metadata(

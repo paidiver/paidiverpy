@@ -255,9 +255,9 @@ def test_metadata_parser_export_csv_format(tmp_path: Path):
         )
         parser = MetadataParser(config=SimpleNamespace(general=general), use_dask=False)
 
-        out_path = str(tmp_path / "export")
+        out_path = tmp_path / "nested" / "export.csv"
         parser.export_metadata(output_format="csv", output_path=out_path)
-        assert (tmp_path / "export.csv").exists()
+        assert out_path.is_file()
 
     finally:
         csv_path.unlink(missing_ok=True)
@@ -278,9 +278,9 @@ def test_metadata_parser_export_json_format(tmp_path: Path):
         )
         parser = MetadataParser(config=SimpleNamespace(general=general), use_dask=False)
 
-        out_path = str(tmp_path / "export_json")
+        out_path = f"{tmp_path / 'nested' / 'export_json'}/"
         parser.export_metadata(output_format="json", output_path=out_path)
-        assert (tmp_path / "export_json.json").exists()
+        assert (tmp_path / "nested" / "export_json" / "metadata.json").is_file()
 
     finally:
         csv_path.unlink(missing_ok=True)

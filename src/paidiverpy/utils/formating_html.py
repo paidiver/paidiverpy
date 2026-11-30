@@ -213,6 +213,7 @@ def images_repr(
     # generate a ramdon 3 characters string
     random_id = "".join([chr(np.random.default_rng().integers(97, 122)) for _ in range(3)])
 
+    flags = None
     for step_index, step in enumerate(images.steps):
         body += f"""
             <div class='ppy-h2 ppy-images-step-header' onclick='toggleMetadata({step_index}, "{random_id}")'>
@@ -228,15 +229,19 @@ def images_repr(
         if not dataset:
             body += "<div class='ppy-images'><p class='ppy-p-error'>Images for this step are not available</p></div>"
         else:
-            keep_filenames = np.where((images.images.flag.values == 0) | (images.images.flag.values > step_index))[0]
-            dataset = dataset.isel(filename=keep_filenames)
-            filenames = dataset["filename"].data
+            if flags is None:
+                flags = images.images.flag.values
+            keep_filenames = np.flatnonzero((flags == 0) | (flags > step_index))
 
             if image_number is not None:
-                dataset = dataset.isel(filename=[image_number]) if len(filenames) > image_number else dataset.isel(filename=[])
+                selected = keep_filenames[[image_number]] if image_number < len(keep_filenames) else keep_filenames[:0]
             else:
-                first_set_images = min(max_images, len(filenames))
-                dataset = dataset.isel(filename=range(first_set_images))
+                selected = keep_filenames[: max(0, max_images)]
+
+            # Limit the selection before indexing the pixel data, then read it in one batch.
+            dataset = dataset.isel(filename=selected)
+            if selected.size:
+                dataset = dataset.compute()
 
             size = (250, 250) if image_number is None else None
             html_snippets = [
