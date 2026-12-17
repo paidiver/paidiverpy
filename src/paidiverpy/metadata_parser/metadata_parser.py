@@ -165,7 +165,7 @@ class MetadataParser:
 
         Args:
             output_format (str, optional): Format of the output file. It can be
-        "csv", "json", "IFDO", or "croissant". Defaults to "csv".
+        "csv", "json", or "IFDO". Defaults to "csv".
             output_path (str | Path, optional): File path or stem, existing directory, or directory path ending in "/".
                 Defaults to "metadata".
             metadata (pd.DataFrame, optional): Metadata DataFrame. Defaults to None.
@@ -176,7 +176,7 @@ class MetadataParser:
             metadata = self.metadata
         if dataset_metadata is None:
             dataset_metadata = self.dataset_metadata
-        if output_format.lower() not in ["csv", "json", "ifdo", "croissant"]:
+        if output_format.lower() not in ["csv", "json", "ifdo"]:
             logger.error("Unsupported output format: %s", output_format)
             raise_value_error(f"Unsupported output format: {output_format}")
         try:
@@ -416,7 +416,7 @@ class MetadataParser:
             metadata (pd.DataFrame): Metadata to convert.
             output_path (str | Path): File path or stem, existing directory, or directory path ending in "/".
             output_format (str): Type of metadata to convert to. It can be "csv",
-        "json", "IFDO", or "croissant".
+        "json" or "IFDO".
             from_step (int): Step to filter metadata. Default is -1, which means the last step.
         """
         if "flag" in metadata.columns:
@@ -427,9 +427,6 @@ class MetadataParser:
         empty_cols = metadata.columns[metadata.isna().all()]
         metadata = metadata.drop(columns=empty_cols)
         output_format = output_format.lower()
-        if output_format == "croissant":
-            msg = "Croissant format is not implemented yet."
-            raise NotImplementedError(msg)
         if output_format not in {"csv", "json", "ifdo"}:
             raise_value_error(f"Unsupported output format: {output_format}")
 
