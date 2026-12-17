@@ -16,7 +16,7 @@ class LibraryConfig(BaseModel):
     function: str = Field(description="Public dotted path to the function within the selected library")
     image_param: str | None = Field(
         None,
-        description="Keyword parameter that receives the image; by default the image is the first positional argument",
+        description="Keyword parameter that receives the image. By default the image is the first positional argument",
     )
     result_index: int | None = Field(
         None,

@@ -15,7 +15,7 @@ The sections below outline the steps in each case.
 
 1. use the search functionality [here](https://github.com/paidiver/paidiverpy/issues) to see if someone already filed the same issue;
 2. if your issue search did not yield any relevant results, make a new issue;
-3. apply the "Question" label; apply other labels when relevant.
+3. apply the "Question" label, or apply other labels when relevant.
 
 ## You think you may have found a bug
 
@@ -39,7 +39,7 @@ The sections below outline the steps in each case.
 9. [push](http://rogerdudler.github.io/git-guide/) your feature branch to (your fork of) the paidiverpy repository on GitHub;
 10. create the pull request, e.g. following the instructions [here](https://help.github.com/articles/creating-a-pull-request/).
 
-In case you feel like you've made a valuable contribution, but you don't know how to write or run tests for it, or how to generate the documentation: don't let this discourage you from making the pull request; we can help you! Just go ahead and submit the pull request, but keep in mind that you might be asked to append additional commits to your pull request.
+In case you feel like you've made a valuable contribution, but you don't know how to write or run tests for it, or how to generate the documentation: don't let this discourage you from making the pull request. We can help you! Just go ahead and submit the pull request, but keep in mind that you might be asked to append additional commits to your pull request.
 
 ## You want to make a new release of the code base
 

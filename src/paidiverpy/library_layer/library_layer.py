@@ -22,7 +22,12 @@ _REFERENCE_ROOTS = {"cv2": cv2, "skimage": skimage, "numpy": np, "np": np}
 
 
 class LibraryLayer(Paidiverpy):
-    """Apply a configured OpenCV or scikit-image function to every image."""
+    """Apply a configured OpenCV or scikit-image function to every image.
+
+    Images are passed to the configured function without automatic channel
+    reordering. Configure explicit color conversions when required, and return
+    color output to RGB or RGBA before it is used as the final pipeline image.
+    """
 
     def __init__(
         self,
@@ -154,7 +159,7 @@ class LibraryLayer(Paidiverpy):
             msg = f"function returned {type(result).__name__}, not a NumPy image array"
             raise TypeError(msg)
         if result.ndim not in (2, 3):
-            msg = f"function returned an array with {result.ndim} dimensions; expected 2 or 3"
+            msg = f"function returned an array with {result.ndim} dimensions. Expected 2 or 3"
             raise ValueError(msg)
         if result.size == 0:
             msg = "function returned an empty image"

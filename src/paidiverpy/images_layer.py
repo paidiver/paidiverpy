@@ -19,6 +19,9 @@ from PIL import Image
 from paidiverpy.config.configuration import Configuration
 from paidiverpy.utils import formating_html
 from paidiverpy.utils.data import NUM_CHANNELS_GREY
+from paidiverpy.utils.data import NUM_CHANNELS_RGB
+from paidiverpy.utils.data import NUM_CHANNELS_RGBA
+from paidiverpy.utils.data import NUM_DIMENSIONS
 from paidiverpy.utils.data import NUM_DIMENSIONS_GREY
 from paidiverpy.utils.docker import is_running_in_docker
 from paidiverpy.utils.object_store import check_create_bucket_exists
@@ -264,23 +267,42 @@ class ImagesLayer:
                     buffer.seek(0)
                     upload_file_to_bucket(buffer, str(img_path_with_suffix), s3_client)
                 else:
-                    cv2.imwrite(str(img_path_with_suffix), saved_image)
+                    cv2.imwrite(str(img_path_with_suffix), self._to_opencv_channel_order(saved_image))
             else:
                 msg = f"16-bit images can only be saved as TIFF or PNG, not {image_format}"
                 raise ValueError(msg)
 
         elif saved_image.dtype in [np.uint8, np.float32]:
             if s3_client:
-                _, encoded_image = cv2.imencode(f".{image_format}", saved_image)
+                opencv_image = self._to_opencv_channel_order(saved_image)
+                _, encoded_image = cv2.imencode(f".{image_format}", opencv_image)
                 buffer = io.BytesIO(encoded_image.tobytes())
                 upload_file_to_bucket(buffer, str(img_path_with_suffix), s3_client)
             else:
-                cv2.imwrite(str(img_path_with_suffix), saved_image)
+                cv2.imwrite(str(img_path_with_suffix), self._to_opencv_channel_order(saved_image))
                 # plt.imsave(img_path_with_suffix, saved_image, cmap=cmap, format=image_format)
 
         else:
             msg = f"Unsupported image dtype: {saved_image.dtype}. Expected uint8, uint16, or float32."
             raise ValueError(msg)
+
+    @staticmethod
+    def _to_opencv_channel_order(image: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        """Convert RGB and RGBA images to OpenCV's BGR and BGRA channel order.
+
+        Args:
+            image (np.ndarray): The input image in RGB or RGBA format.
+
+        Returns:
+            np.ndarray: The image converted to OpenCV's channel order (BGR or BGRA).
+        """
+        if image.ndim != NUM_DIMENSIONS:
+            return image
+        if image.shape[-1] == NUM_CHANNELS_RGB:
+            return cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+        if image.shape[-1] == NUM_CHANNELS_RGBA:
+            return cv2.cvtColor(image, cv2.COLOR_RGBA2BGRA)
+        return image
 
     def calculate_image(self, image: np.ndarray[Any, Any] | da.core.Array) -> np.ndarray[Any, Any]:
         """Calculate the image.

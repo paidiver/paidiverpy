@@ -1154,7 +1154,7 @@
                         }
                     ],
                     "default": null,
-                    "description": "Keyword parameter that receives the image; by default the image is the first positional argument",
+                    "description": "Keyword parameter that receives the image. By default the image is the first positional argument",
                     "title": "Image Param"
                 },
                 "result_index": {

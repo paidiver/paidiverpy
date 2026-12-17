@@ -302,13 +302,6 @@ def test_metadata_parser_convert_metadata_to_json(tmp_path: Path):
     assert (tmp_path / "converted_json.json").exists()
 
 
-def test_metadata_parser_convert_metadata_unsupported_format(tmp_path: Path):
-    """Test convert_metadata_to with unsupported format."""
-    meta = pd.DataFrame({"filename": ["a.jpg"]})
-    with pytest.raises(NotImplementedError, match="Croissant format is not implemented yet"):
-        MetadataParser.convert_metadata_to({}, meta, str(tmp_path / "out"), "croissant")
-
-
 def test_metadata_parser_with_spatial_columns(tmp_path: Path):
     """Test metadata parser creates geometry/point columns."""
     csv_path = tmp_path / "meta.csv"

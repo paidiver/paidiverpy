@@ -52,7 +52,29 @@ Your method can be a static method or an instance method, depending on he proces
 .. admonition:: Important
 
    - Each `image_data` (or `image_data[i]`) is a 3D array, even for grayscale images (singleton channel dimension).
-   - Multi-channel images follow RGB or RGBA conventions.
+   - Multi-channel image inputs and color-image outputs follow RGB or RGBA conventions. Paidiverpy does not automatically reorder channels in custom algorithms.
+
+OpenCV functions do not all use the same channel-order convention. Choose conversion codes that match the actual input order.
+If an operation requires BGR/BGRA, convert before the operation and convert color-image results back to RGB/RGBA before returning them.
+Operations that do not depend on color-channel meaning, such as blurring, generally do not need a channel swap.
+
+For example, an image-level method can draw a red border using OpenCV's BGR color tuple while still returning an RGB image:
+
+.. code-block:: python
+
+    import cv2
+
+    image_bgr = cv2.cvtColor(image_data, cv2.COLOR_RGB2BGR)
+    cv2.rectangle(
+        image_bgr,
+        (0, 0),
+        (image_bgr.shape[1] - 1, image_bgr.shape[0] - 1),
+        (0, 0, 255),
+        thickness=2,
+    )
+    return cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB)
+
+For RGBA data, use the corresponding RGBA/BGRA conversions when the operation requires that ordering and the alpha channel must be preserved.
 
 .. note::
 
@@ -97,7 +119,7 @@ In this example:
 
 .. admonition:: Important
 
-  You only need to specify external packages as dependencies; packages already available in your environment or included with `paidiverpy` do not need to be listed and will be ignored.
+  You only need to specify external packages as dependencies. Packages already available in your environment or included with `paidiverpy` do not need to be listed and will be ignored.
 
 Dataset-level Processing
 -------------------------

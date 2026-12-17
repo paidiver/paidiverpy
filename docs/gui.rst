@@ -160,4 +160,4 @@ Working with custom algorithms
 The **Custom algorithm** option is intended for advanced users who want to add
 their own processing method. The required file must be created before starting
 the run. The custom demo provides a working example that can be used as a
-starting point.
+starting point. Please see the :ref:`guide_custom_algorithms` guide for details.

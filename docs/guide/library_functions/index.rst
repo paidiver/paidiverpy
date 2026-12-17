@@ -6,6 +6,8 @@ Using OpenCV and scikit-image functions
 The ``library`` layer lets a pipeline call public functions from OpenCV and
 scikit-image without writing a custom Paidiverpy class. Each configured
 function is invoked for every image and must return an image as a NumPy array.
+Color images normally use RGB or RGBA channel ordering. The library layer does
+not automatically reorder channels for a selected function.
 
 OpenCV example
 --------------
@@ -37,6 +39,50 @@ Run it using the normal pipeline API:
 
    pipeline = Pipeline(config_file_path="config_library.yml")
    pipeline.run()
+
+OpenCV channel order
+--------------------
+
+Choose OpenCV conversion codes to match the channel order of the image passed
+to the function. For example, ``COLOR_RGB2GRAY`` is appropriate when converting
+a Paidiverpy RGB image to grayscale. Some OpenCV functions return BGR color
+images. Convert those results back to RGB/RGBA before using them as the final
+color image in the pipeline.
+
+For an 8-bit RGB image, the following steps convert to grayscale, apply an
+OpenCV color map (which returns BGR), then convert the result back to RGB:
+
+.. code-block:: yaml
+
+   steps:
+     - library:
+         name: grayscale_from_rgb
+         library: opencv
+         function: cvtColor
+         params:
+           code:
+             $ref: cv2.COLOR_RGB2GRAY
+
+     - library:
+         name: apply_color_map
+         library: opencv
+         function: applyColorMap
+         params:
+           colormap:
+             $ref: cv2.COLORMAP_JET
+
+     - library:
+         name: convert_bgr_to_rgb
+         library: opencv
+         function: cvtColor
+         params:
+           code:
+             $ref: cv2.COLOR_BGR2RGB
+
+Intermediate steps may use another channel order or color space when the next
+step expects it. Ensure the final color-image result is RGB/RGBA. Operations
+that do not depend on channel meaning, such as Gaussian blur, generally do
+not need a channel swap.
 
 scikit-image example
 --------------------
@@ -106,10 +152,9 @@ The layer is for image-to-image functions. It rejects scalar results, empty
 arrays, object arrays, and arrays with dimensions other than two or three.
 Functions producing measurements, tables, feature collections, or a different
 output size for every image are not compatible with this layer. OpenCV colour
-functions may use BGR ordering, while Paidiverpy images are normally RGB; add
-an explicit colour conversion when the selected algorithm depends on channel
-order. scikit-image may return floating-point arrays, and the returned dtype
-and value range are preserved.
+functions may use BGR ordering, while Paidiverpy images are normally RGB. Use
+explicit conversions when required, as shown above. scikit-image may return
+floating-point arrays, and the returned dtype and value range are preserved.
 
 The notebook tutorial compares the original image and both blur results
 side by side. It also plots where pixel values changed and prints the mean

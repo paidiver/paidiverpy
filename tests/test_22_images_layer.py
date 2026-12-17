@@ -108,6 +108,52 @@ def test_images_layer_process_and_upload_uint8_remote_upload(monkeypatch: pytest
     assert uploaded["client"] == "s3"
 
 
+@pytest.mark.parametrize("channel_order", [[2, 1, 0], [2, 1, 0, 3]])
+@pytest.mark.parametrize("remote", [False, True])
+def test_images_layer_process_and_upload_converts_rgb_for_opencv(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    channel_order: list[int],
+    remote: bool,
+):
+    """Convert RGB/RGBA to BGR/BGRA before local and remote OpenCV encoding."""
+    images_layer = ImagesLayer(output_path="unused")
+    channels = len(channel_order)
+    original = np.arange(2 * 2 * channels, dtype=np.uint8).reshape((2, 2, channels))
+    image = original.copy()
+    observed: dict[str, np.ndarray] = {}
+
+    if remote:
+
+        def fake_imencode(_extension: str, encoded_image: np.ndarray) -> tuple[bool, np.ndarray]:
+            observed["image"] = encoded_image.copy()
+            return True, np.array([1, 2, 3], dtype=np.uint8)
+
+        monkeypatch.setattr("paidiverpy.images_layer.cv2.imencode", fake_imencode)
+        monkeypatch.setattr(
+            "paidiverpy.images_layer.upload_file_to_bucket",
+            lambda *_args: None,
+        )
+    else:
+
+        def fake_imwrite(_path: str, written_image: np.ndarray) -> bool:
+            observed["image"] = written_image.copy()
+            return True
+
+        monkeypatch.setattr("paidiverpy.images_layer.cv2.imwrite", fake_imwrite)
+
+    images_layer.process_and_upload(
+        image,
+        tmp_path / "out",
+        "png",
+        s3_client="s3" if remote else None,
+    )
+
+    expected = original[..., channel_order]
+    np.testing.assert_array_equal(observed["image"], expected)
+    np.testing.assert_array_equal(image, original)
+
+
 def test_images_layer_process_and_upload_unsupported_dtype_raises(tmp_path: Path):
     """Cover unsupported-dtype ValueError branch."""
     images_layer = ImagesLayer(output_path="unused")
