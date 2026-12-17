@@ -2,15 +2,15 @@
 .grid-container {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px; /* Adjust spacing between items */
+  gap: 16px;
 }
 
 .grid-item {
-  flex: 1 1 calc(50% - 16px); /* 3 items per row, with spacing */
+  flex: 1 1 calc(50% - 16px);
   border: 1px solid #ddd;
   padding: 10px;
   text-align: center;
-  box-sizing: border-box; /* Ensure padding and border are included in total width */
+  box-sizing: border-box;
 }
 
 .grid-item h2 {

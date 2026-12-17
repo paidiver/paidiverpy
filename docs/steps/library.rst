@@ -30,6 +30,14 @@ The available fields are:
   Optional index selecting the image from a tuple or list result. It is useful
   for functions such as ``cv2.threshold``.
 
+Channel order
+-------------
+
+Images are normally RGB/RGBA, and the library layer does not reorder channels
+automatically. Use conversion codes that match the image supplied to an
+OpenCV function, and convert BGR/BGRA color results back before they are used
+as the final color image. See :ref:`guide_library_functions` for an example.
+
 Example
 -------
 

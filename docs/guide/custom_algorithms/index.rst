@@ -119,7 +119,7 @@ In this example:
 
 .. admonition:: Important
 
-  You only need to specify external packages as dependencies; packages already available in your environment or included with `paidiverpy` do not need to be listed and will be ignored.
+  You only need to specify external packages as dependencies. Packages already available in your environment or included with `paidiverpy` do not need to be listed and will be ignored.
 
 Dataset-level Processing
 -------------------------
