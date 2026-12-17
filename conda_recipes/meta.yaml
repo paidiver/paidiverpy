@@ -1,3 +1,4 @@
+{% set sha256 = "4f55286715ead4dd661ee8d2e116a9f20720339e9138b2fb381705a8129ef7a1" %}
 {% set python_min = "3.10" %}
 {% set version = "0.4.3" %}
 {% set name = "paidiverpy" %}
