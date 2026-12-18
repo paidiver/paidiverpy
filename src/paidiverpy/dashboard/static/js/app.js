@@ -17,6 +17,7 @@ const state = {
   yamlLocations: [],
   memorySamples: [],
   memorySteps: [],
+  exportInProgress: false,
 };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -699,6 +700,8 @@ async function saveSelectedStep() {
     step = Number($("#image-step").value);
   button.disabled = true;
   button.textContent = "Saving…";
+  state.exportInProgress = true;
+  let messageCursor = 0;
   try {
     const started = await api("/api/export", {
       method: "POST",
@@ -707,6 +710,11 @@ async function saveSelectedStep() {
     while (true) {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       const result = await api("/api/exports/" + started.export_id);
+      for (const message of (result.messages || []).slice(messageCursor)) {
+        if (message.event === "run_event") handleRunEvent(message);
+        else if (message.event === "log") appendLog(message.message, message.level === "error" ? "log-error" : "");
+      }
+      messageCursor = (result.messages || []).length;
       if (result.status === "complete") {
         toast(`Images saved to ${result.output_path}`);
         break;
@@ -719,6 +727,7 @@ async function saveSelectedStep() {
   } catch (e) {
     toast(e.message);
   } finally {
+    state.exportInProgress = false;
     button.disabled = false;
     button.textContent = "Save images";
   }
@@ -736,16 +745,46 @@ const fmtMb = (value) =>
 function resetRunDisplay() {
   state.memorySamples = [];
   state.memorySteps = [];
+  state.exportInProgress = false;
   $("#memory-meter").hidden = false;
   $("#memory-chart").innerHTML = "";
   $("#memory-current").textContent = "–";
   $("#memory-peak").textContent = "–";
   $("#memory-data").textContent = "–";
   $("#memory-time").textContent = "–";
+  $("#pipeline-progress").hidden = true;
+  $("#pipeline-progress-phase").textContent = "";
+  $("#pipeline-progress-count").textContent = "";
+  $("#pipeline-progress-bar").max = 1;
+  $("#pipeline-progress-bar").value = 0;
   $("#general-run-status").textContent = "Pending";
   for (const card of $$(".step-card")) {
     card.classList.remove("run-running", "run-completed", "run-failed");
     $(".step-run-status", card).textContent = "Pending";
+  }
+}
+function showPipelineProgress(phase, completed = 0, total = null, unit = "") {
+  const labels = {
+      image_computation: "Computing image data",
+      image_loading: "Loading images",
+      image_saving: "Saving images",
+    },
+    panel = $("#pipeline-progress"),
+    progressBar = $("#pipeline-progress-bar");
+  panel.hidden = false;
+  $("#pipeline-progress-phase").textContent = labels[phase] || label(phase);
+  if (total == null) {
+    progressBar.removeAttribute("value");
+    $("#pipeline-progress-count").textContent = "";
+  } else {
+    progressBar.max = Math.max(total, 1);
+    progressBar.value = total === 0 ? 1 : Math.min(completed, total);
+    $("#pipeline-progress-count").textContent =
+      `${completed.toLocaleString()} / ${total.toLocaleString()} ${unit}`;
+  }
+  if (state.exportInProgress && phase === "image_saving") {
+    $("#save-images").textContent =
+      total == null ? "Saving…" : `Saving ${completed.toLocaleString()}/${total.toLocaleString()}…`;
   }
 }
 function drawMemory() {
@@ -793,6 +832,20 @@ function handleMemory(event) {
 function handleRunEvent(event) {
   const kind = event.type,
     index = event.step_index;
+  if (kind === "progress") {
+    showPipelineProgress(event.phase, event.completed, event.total, event.unit);
+    return;
+  }
+  if (kind === "compute_started") {
+    showPipelineProgress("image_computation");
+    return;
+  }
+  if (kind === "compute_completed") {
+    showPipelineProgress("image_computation", 1, 1, "phase");
+    $("#pipeline-progress-phase").textContent = "Image computation complete";
+    $("#pipeline-progress-count").textContent = `${event.duration_seconds.toFixed(1)} s`;
+    return;
+  }
   if (!kind.startsWith("step_")) return;
   const card = index === 0 ? null : $(`.step-card[data-runtime-index="${index}"]`),
     status = index === 0 ? $("#general-run-status") : card?.querySelector(".step-run-status");

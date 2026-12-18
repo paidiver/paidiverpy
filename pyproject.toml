@@ -92,7 +92,7 @@ publishing = [
     "wheel",
 ]
 test = ["pip", "pytest >= 7.2.0", "pytest-cov"]
-notebooks = ["ipykernel", "nbconvert"]
+notebooks = ["ipykernel", "nbconvert", "ipywidgets>=8.1", "jupyterlab", "pip"]
 gui = [
     "fastapi>=0.115",
     "psutil>=6",

@@ -42,6 +42,12 @@ Module Contents
    Counts refer only to their stated unit. Do not interpret Dask task counts
    as image counts unless the tasks have been mapped to images.
 
+   When a pipeline has no custom ``event_callback`` and uses info verbosity,
+   progress is rendered automatically with ``tqdm.auto`` in terminals and
+   Jupyter notebooks. A custom callback receives events instead and can
+   implement its own rendering. Dashboard runs forward these events to the
+   dashboard UI.
+
 
 
 

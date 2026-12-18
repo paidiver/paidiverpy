@@ -73,6 +73,7 @@ class RunState:
 state = RunState()
 runs: dict[str, dict[str, Any]] = {}
 exports: dict[str, dict[str, Any]] = {}
+exports_lock = threading.Lock()
 app = FastAPI(title="Paidiverpy dashboard")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
@@ -458,21 +459,22 @@ def metadata_preview(run_id: str) -> HTMLResponse:
 
 
 def _read_export(process: subprocess.Popen[str], export_id: str, output_path: Path) -> None:
-    messages = []
     if process.stdout is not None:
         for line in process.stdout:
             try:
-                messages.append(json.loads(line))
-            except json.JSONDecodeError:  # noqa: PERF203 - runner output mixes JSON events and plain text
-                messages.append({"event": "log", "message": line.rstrip()})
+                message = json.loads(line)
+            except json.JSONDecodeError:
+                message = {"event": "log", "message": line.rstrip()}
+            with exports_lock:
+                exports[export_id]["messages"].append(message)
     returncode = process.wait()
-    exports[export_id].update(
-        {
-            "status": "complete" if returncode == 0 else "failed",
-            "output_path": str(output_path),
-            "messages": messages,
-        }
-    )
+    with exports_lock:
+        exports[export_id].update(
+            {
+                "status": "complete" if returncode == 0 else "failed",
+                "output_path": str(output_path),
+            }
+        )
 
 
 @app.post("/api/export")
@@ -502,17 +504,19 @@ def export_images(payload: ExportPayload) -> dict[str, str]:
         text=True,
         bufsize=1,
     )
-    exports[export_id] = {"status": "running", "output_path": str(output_path), "messages": []}
+    with exports_lock:
+        exports[export_id] = {"status": "running", "output_path": str(output_path), "messages": []}
     threading.Thread(target=_read_export, args=(process, export_id, output_path), daemon=True).start()
     return {"export_id": export_id}
 
 
 @app.get("/api/exports/{export_id}")
 def export_status(export_id: str) -> dict[str, Any]:
-    result = exports.get(_safe_name(export_id))
-    if not result:
-        raise HTTPException(404, "Export not found")
-    return result
+    with exports_lock:
+        result = exports.get(_safe_name(export_id))
+        if not result:
+            raise HTTPException(404, "Export not found")
+        return {**result, "messages": list(result["messages"])}
 
 
 @app.post("/api/run/stop")

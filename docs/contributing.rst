@@ -291,8 +291,10 @@ you prefer the existing Conda workflow.
 
    uv sync --locked --extra dev --extra test --extra gui
 
-  Add ``--extra docs`` or ``--extra notebooks`` when needed. Run project tools
-  with ``uv run --locked``, for example ``uv run --locked pytest``.
+  Add ``--extra docs`` or ``--extra notebooks`` when needed. The notebooks
+  extra provides JupyterLab and the tools required to execute the example
+  notebooks. Run project tools with ``uv run --locked``, for example
+  ``uv run --locked pytest``.
 
 - Option B: Conda
 

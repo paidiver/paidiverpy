@@ -5,6 +5,8 @@ import io
 import logging
 from collections.abc import Callable
 from pathlib import Path
+from threading import Lock
+from time import perf_counter
 from typing import Any
 import cv2
 import dask
@@ -14,6 +16,7 @@ import pandas as pd
 import xarray as xr
 from dask.diagnostics import ProgressBar
 from dask.distributed import Client
+from dask.distributed import as_completed
 from IPython.display import HTML
 from PIL import Image
 from paidiverpy.config.configuration import Configuration
@@ -44,6 +47,7 @@ class ImagesLayer:
         self.max_images = 12
         self.output_path = output_path
         self.images = xr.Dataset()
+        self.progress_callback: Callable[[int, int, float], None] | None = None
 
     def add_step(
         self,
@@ -205,12 +209,32 @@ class ImagesLayer:
             use_dask (bool, optional): Whether to use Dask. Defaults to False.
         """
         images = self.get_step(step, last)
+        total = int(images["images"].sizes.get("filename", 0))
+        progress_started = perf_counter()
+        callback = self.progress_callback
+        completed = 0
+        progress_interval = max(1, (total + 99) // 100)
+        progress_lock = Lock()
+
+        def report_progress(count: int) -> None:
+            if callback is not None and (count == 1 or count % progress_interval == 0 or count == total):
+                callback(count, total, perf_counter() - progress_started)
+
+        def image_saved() -> None:
+            nonlocal completed
+            with progress_lock:
+                completed += 1
+                report_progress(completed)
+
+        if callback is not None:
+            callback(0, total, 0)
         output_path, is_remote = config.get_output_path(output_path)
         s3_client = None
         if is_remote:
             s3_client = create_client()
             bucket_name = str(output_path)[5:].split("/")[0]
             check_create_bucket_exists(bucket_name, s3_client)
+        input_is_dask = isinstance(images["images"].data, da.core.Array)
         tasks = xr.apply_ufunc(
             ImagesLayer.process_single_image,
             images["images"],
@@ -222,6 +246,7 @@ class ImagesLayer:
                 "image_format": image_format,
                 "s3_client": s3_client,
                 "processor": self.process_and_upload,
+                "progress_callback": image_saved if callback is not None and (client is None or not input_is_dask) else None,
             },
             input_core_dims=[["y", "x", "band"], [], [], []],
             vectorize=True,
@@ -232,10 +257,22 @@ class ImagesLayer:
         if use_dask:
             if client:
                 logger.info("Saving images using Dask")
-
-                futures = client.compute(tasks)
-                with ProgressBar():
-                    client.gather(futures)
+                if callback is not None and isinstance(tasks.data, da.core.Array):
+                    delayed_chunks = tasks.data.to_delayed().ravel().tolist()
+                    previous_callback = self.progress_callback
+                    self.progress_callback = None
+                    try:
+                        futures = client.compute(delayed_chunks)
+                        for _, result in as_completed(futures, with_results=True):
+                            with progress_lock:
+                                completed += int(np.size(result))
+                                report_progress(completed)
+                    finally:
+                        self.progress_callback = previous_callback
+                else:
+                    futures = client.compute(tasks)
+                    with ProgressBar():
+                        client.gather(futures)
             else:
                 logger.info("Saving images using Threads")
                 with dask.config.set(scheduler="threads", num_workers=n_jobs), ProgressBar():
@@ -367,6 +404,7 @@ class ImagesLayer:
         image_format: str,
         s3_client: Client | None,
         processor: Callable,
+        progress_callback: Callable[[], None] | None = None,
     ) -> int:
         """Process a single image and save it.
 
@@ -379,6 +417,7 @@ class ImagesLayer:
             image_format (str): The format to save the image.
             s3_client (Client | None): The S3 client to use for uploading.
             processor (Callable): The processing function to use.
+            progress_callback (Callable[[], None] | None): Called after the image is saved.
 
         Returns:
             int: The status code (0 for success).
@@ -386,4 +425,6 @@ class ImagesLayer:
         cropped = img[:height, :width, :]
         output_path = output_path + filename.item() if s3_client else output_path / filename.item()
         processor(cropped, output_path, image_format, s3_client)
+        if progress_callback is not None:
+            progress_callback()
         return 0

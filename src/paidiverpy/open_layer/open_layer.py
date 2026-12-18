@@ -5,6 +5,7 @@ import logging
 import uuid
 from collections.abc import Callable
 from pathlib import Path
+from time import perf_counter
 from typing import Any
 import dask
 import dask.array as da
@@ -88,6 +89,7 @@ class OpenLayer(Paidiverpy):
             verbose=verbose,
         )
         self.step_name = step_name
+        self.progress_callback: Callable[[int, int, float], None] | None = None
         if parameters:
             self.config.add_general(parameters)
         is_docker = is_running_in_docker()
@@ -195,7 +197,11 @@ class OpenLayer(Paidiverpy):
                 images_info["height"].append(result[2])
                 images_info["width"].append(result[3])
         else:
-            for filename, file_metadata in metadata.iterrows():
+            total = len(metadata)
+            progress_started = perf_counter()
+            progress_interval = max(1, (total + 99) // 100)
+            self._emit_image_loading_progress(completed=0, total=total, started=progress_started)
+            for completed, (filename, file_metadata) in enumerate(metadata.iterrows(), start=1):
                 img_path = self.correct_input_path + filename if remote else self.correct_input_path / filename
                 img, metadata, height, width = OpenLayer.process_single_image(
                     img_path=img_path,
@@ -210,7 +216,15 @@ class OpenLayer(Paidiverpy):
                 images_info["metadata"].append(metadata)
                 images_info["height"].append(height)
                 images_info["width"].append(width)
+                if completed == 1 or completed % progress_interval == 0 or completed == total:
+                    self._emit_image_loading_progress(completed=completed, total=total, started=progress_started)
         return images_info
+
+    def _emit_image_loading_progress(self, completed: int, total: int, started: float) -> None:
+        """Emit throttled progress for sequential image loading."""
+        if self.progress_callback is None:
+            return
+        self.progress_callback(completed, total, perf_counter() - started)
 
     @staticmethod
     def process_single_image(
