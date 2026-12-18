@@ -96,4 +96,14 @@ To use the browser-based dashboard, install the optional GUI dependencies:
 
 .. code-block:: text
 
-  pip install "paidiverpy[gui]"
+  python -m pip install "paidiverpy[gui]"
+
+The ``gui`` extra provides the FastAPI, Uvicorn, and psutil dependencies used by
+the browser dashboard. Install it into the same environment where you run
+``paidiverpy --gui``.
+
+For notebook-based workflows, install the optional Jupyter dependencies:
+
+.. code-block:: text
+
+  python -m pip install "paidiverpy[notebooks]"
