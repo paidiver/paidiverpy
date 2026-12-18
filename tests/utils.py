@@ -57,7 +57,7 @@ class FakePath:
 
     def __init__(self, value: str):
         self._value = value
-        self.name = value.split("/")[-1]
+        self.name = value.rsplit("/", maxsplit=1)[-1]
 
     def open(self) -> io.StringIO:
         """Simulate opening a file by returning a StringIO with invalid JSON content."""

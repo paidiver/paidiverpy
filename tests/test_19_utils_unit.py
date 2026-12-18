@@ -240,7 +240,7 @@ def test_install_packages_helpers(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 
     called = []
     monkeypatch.setattr(install_utils, "is_package_installed", lambda _name: False)
-    monkeypatch.setattr(install_utils.subprocess, "check_call", lambda cmd: called.append(cmd))
+    monkeypatch.setattr(install_utils.subprocess, "check_call", called.append)
     install_utils.check_and_install_dependencies("example_pkg==1.0.0", None)
     assert called
 
@@ -395,7 +395,7 @@ def test_data_load_docker_branch(tmp_path: pytest.TempPathFactory, monkeypatch: 
     monkeypatch.setattr(helper, "copy_files_docker", lambda *_args: None)
 
     saved = {}
-    monkeypatch.setattr(helper, "save_persistent_paths", lambda paths: saved.update(paths))
+    monkeypatch.setattr(helper, "save_persistent_paths", saved.update)
 
     monkeypatch.setattr(data_utils, "CACHE_DIR", tmp_path)
 

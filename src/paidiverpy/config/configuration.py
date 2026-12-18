@@ -286,7 +286,7 @@ class Configuration:
             raise_value_error(msg)
         self.steps.pop(config_index)
 
-    def export(self, output_path: Path | str | None) -> None | str:
+    def export(self, output_path: Path | str | None) -> str | None:
         """Export the configuration to a file.
 
         Args:
@@ -310,7 +310,7 @@ class Configuration:
                 default_flow_style=False,
                 allow_unicode=True,
             )
-            return None
+        return None
 
     def get_output_path(self, output_path: str | Path | None = None) -> tuple[Path | str, bool]:
         """Get the output path.

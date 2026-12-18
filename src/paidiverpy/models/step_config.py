@@ -25,10 +25,10 @@ steps_params_mapping = {
     "sampling": SAMPLING_LAYER_METHODS,
 }
 
-PositionModeLiteral = cast(type, Literal.__getitem__(tuple(POSITION_LAYER_METHODS.keys())))
-ColourModeLiteral = cast(type, Literal.__getitem__(tuple(COLOUR_LAYER_METHODS.keys())))
-ConvertModeLiteral = cast(type, Literal.__getitem__(tuple(CONVERT_LAYER_METHODS.keys())))
-SamplingModeLiteral = cast(type, Literal.__getitem__(tuple(SAMPLING_LAYER_METHODS.keys())))
+PositionModeLiteral = cast("type", Literal.__getitem__(tuple(POSITION_LAYER_METHODS.keys())))
+ColourModeLiteral = cast("type", Literal.__getitem__(tuple(COLOUR_LAYER_METHODS.keys())))
+ConvertModeLiteral = cast("type", Literal.__getitem__(tuple(CONVERT_LAYER_METHODS.keys())))
+SamplingModeLiteral = cast("type", Literal.__getitem__(tuple(SAMPLING_LAYER_METHODS.keys())))
 
 
 class StepConfig(BaseModel):

@@ -184,6 +184,7 @@ ignore = [
     "PLR0913",
     "ERA001",  # Commented code
     "PD011",
+    "CPY001", # Missing copyright notice
 
 ]
 pydocstyle.convention = "google"
@@ -201,6 +202,8 @@ known-first-party = ["paidiverpy"]
 force-single-line = true
 no-lines-before = ["future","standard-library","third-party","first-party","local-folder"]
 
+[tool.ruff.lint.pylint]
+max-positional-args = 14
 
 [tool.bumpversion]
 current_version = "0.4.3"  # Current version

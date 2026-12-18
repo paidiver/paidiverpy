@@ -137,7 +137,7 @@ class ImagesLayer:
         flags = self.images.flag.where(self.images.flag <= step_order, 0)
         self.images = self.images.assign_coords(flag=("filename", flags.to_numpy()))
 
-    def get_step(self, step: str | int | None = None, last: bool = False, flag: None | int = None) -> xr.Dataset:
+    def get_step(self, step: str | int | None = None, last: bool = False, flag: int | None = None) -> xr.Dataset:
         """Get a step by name or order.
 
         Args:

@@ -320,7 +320,7 @@ class Pipeline(Paidiverpy):
             step_name, step_class, step_params = step
         return step_name, step_class, step_params
 
-    def export_config(self, output_path: str | None = None) -> None | str:
+    def export_config(self, output_path: str | None = None) -> str | None:
         """Export the configuration to a yaml file.
 
         Args:

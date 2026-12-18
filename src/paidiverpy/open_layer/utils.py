@@ -49,10 +49,10 @@ def open_image_remote(
         if image_type in SUPPORTED_OPENCV_IMAGE_TYPES:
             img_array = np.frombuffer(img_bytes, image_open_args.get("dtype", np.uint8))
             img = cv2.imdecode(img_array, image_open_args.get("flags", cv2.IMREAD_UNCHANGED))
-            exif = extract_exif_single(BytesIO(img_bytes), image_type=image_type, image_name=img_path.split("/")[-1])
+            exif = extract_exif_single(BytesIO(img_bytes), image_type=image_type, image_name=img_path.rsplit("/", maxsplit=1)[-1])
         else:
             img = load_raw_image(BytesIO(img_bytes), image_type=image_type, image_open_args=image_open_args, remote=True)
-            exif = extract_exif_single(BytesIO(img_bytes), image_type=image_type, image_name=img_path.split("/")[-1])
+            exif = extract_exif_single(BytesIO(img_bytes), image_type=image_type, image_name=img_path.rsplit("/", maxsplit=1)[-1])
     except (FileNotFoundError, OSError, TypeError) as e:
         img = None
         logger.warning("Failed to open %s: %s", img_path, e)

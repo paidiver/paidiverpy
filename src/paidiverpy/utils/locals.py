@@ -16,7 +16,7 @@ from typing import TextIO
 
 PIP_INSTALLED = {}
 try:
-    reqs = subprocess.check_output([sys.executable, "-m", "pip", "list", "--format", "json"])  # noqa: S603
+    reqs = subprocess.check_output([sys.executable, "-m", "pip", "list", "--format", "json"])
     reqs = json.loads(reqs.decode())
     for mod in reqs:
         PIP_INSTALLED.update({mod["name"]: mod["version"]})
@@ -35,8 +35,8 @@ def get_sys_info() -> list[tuple[str, str]]:
     commit = None
     if Path(".git").is_dir() and Path("paidiverpy").is_dir():
         try:
-            pipe = subprocess.Popen(  # noqa: S603
-                'git log --format="%H" -n 1'.split(" "),
+            pipe = subprocess.Popen(
+                ["git", "log", '--format="%H"', "-n", "1"],  # noqa: S607
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
             )
