@@ -2,15 +2,16 @@ name: lint-check
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-    - dev
   pull_request:
     branches:
     - dev
     - main
   schedule:
   - cron: '0 0 1 * *' # first day of every month at midnight
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -43,6 +44,7 @@ jobs:
         uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
+          cache-dependency-glob: uv.lock
 
       - name: Python info
         shell: bash -e {0}
@@ -51,11 +53,11 @@ jobs:
           python --version
       - name: Check style against standards using ruff
         run: |
-          uvx --python 3.13 --extra dev ruff check
-          uvx --python 3.13 --extra dev ruff format --check
+          uv run --locked --only-group lint ruff check .
+          uv run --locked --only-group lint ruff format --check
 
   linkChecker:
-    if: github.actor != 'github-actions[bot]'
+    if: ${{ github.actor != 'github-actions[bot]' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     permissions:
       issues: write # required for peter-evans/create-issue-from-file

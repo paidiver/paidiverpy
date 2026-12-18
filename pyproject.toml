@@ -63,7 +63,7 @@ dev = [
     "coverage [toml]",
     "pytest",
     "pytest-cov",
-    "ruff==0.9.5",
+    "ruff==0.17.8",
     # "pyright",
     "sphinx",
     "sphinx_rtd_theme",
@@ -98,6 +98,9 @@ gui = [
     "psutil>=6",
     "uvicorn>=0.30",
 ]
+
+[dependency-groups]
+lint = ["ruff==0.17.8"]
 
 [project.urls]
 Repository = "https://github.com/paidiver/paidiverpy"

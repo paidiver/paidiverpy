@@ -3797,6 +3797,11 @@ test = [
     { name = "pytest-cov" },
 ]
 
+[package.dev-dependencies]
+lint = [
+    { name = "ruff" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "boto3", specifier = ">=1.35.92" },
@@ -3861,6 +3866,9 @@ requires-dist = [
     { name = "xarray", specifier = ">=2024.12.0" },
 ]
 provides-extras = ["dev", "docs", "publishing", "test", "notebooks", "gui"]
+
+[package.metadata.requires-dev]
+lint = [{ name = "ruff", specifier = "==0.9.5" }]
 
 [[package]]
 name = "pandas"

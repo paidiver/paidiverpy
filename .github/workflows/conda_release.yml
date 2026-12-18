@@ -29,6 +29,9 @@ jobs:
           python-version: 3.11
           auto-activate-base: true
 
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+
       - name: Install Conda dependencies
         shell: bash -el {0}
         run: |
@@ -39,6 +42,20 @@ jobs:
         run: |
           python conda_recipes/generate_conda_meta.py
           python conda_recipes/generate_conda_meta.py --bioconda
+
+      - name: Build source archive and update recipe hashes
+        shell: bash -el {0}
+        run: |
+          uv build --sdist --python 3.11
+          sha256=$(sha256sum dist/*.tar.gz | cut -d ' ' -f 1)
+
+          for recipe in conda_recipes/meta.yaml conda_recipes/meta_bioconda.yaml; do
+            if grep -q '{% set sha256' "$recipe"; then
+              sed -i "s|{% set sha256 = .* %}|{% set sha256 = \"$sha256\" %}|" "$recipe"
+            else
+              sed -i "1i{% set sha256 = \"$sha256\" %}" "$recipe"
+            fi
+          done
 
       - name: Validate Conda recipe
         shell: bash -el {0}

@@ -30,16 +30,22 @@ You can also build the package from source. To do so, you need to clone the repo
   cd paidiverpy
 
 
-2. Install the paidiverpy package:
+2. Install the source checkout and its locked dependencies:
 
-We recommend using a virtual environment to avoid conflicts with other packages. You can create a virtual environment using `uv`:
+From the repository root, ``uv sync`` creates a virtual environment, installs
+the local checkout, and uses ``uv.lock`` to keep dependency versions
+reproducible:
 
 .. code-block:: text
 
-  uv venv
-  uv pip install -e .
+  uv sync --locked
 
-Add the notebook extra with ``uv pip install -e ".[notebooks]"``.
+Install optional dependencies from the lockfile as needed. For example:
+
+.. code-block:: text
+
+  uv sync --locked --extra notebooks
+  uv sync --locked --extra gui
 
 - **Use the Docker image**:
 
