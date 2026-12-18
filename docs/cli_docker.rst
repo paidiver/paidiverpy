@@ -125,7 +125,7 @@ The bind address and port can be changed, for example:
 
 Notes:
 
-- Install the optional GUI dependencies with ``pip install "paidiverpy[gui]"``.
+- Install GUI dependencies with ``pip install "paidiverpy[gui]"``.
 - Default dashboard server parameters are:
 
      - ``--port 8792``

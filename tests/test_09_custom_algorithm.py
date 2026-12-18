@@ -3,6 +3,8 @@
 import unittest
 from pathlib import Path
 from subprocess import CalledProcessError
+from unittest.mock import Mock
+from unittest.mock import patch
 import numpy as np
 import pandas as pd
 import pytest
@@ -10,6 +12,7 @@ import xarray as xr
 import yaml
 from paidiverpy.config.configuration import Configuration
 from paidiverpy.config.configuration import GeneralConfig
+from paidiverpy.custom_layer.custom_layer import CustomLayer
 from paidiverpy.pipeline import Pipeline
 from tests.base_test_class import BaseTestClass
 
@@ -77,10 +80,42 @@ class TestPipelineCustomAlgorithm(BaseTestClass):
         data["steps"][1]["custom"]["dependencies"] = "no-existent-package"
         with Path(output_file_path).open("w") as file:
             yaml.dump(data, file, sort_keys=False)
+        pipeline = Pipeline(config_file_path=output_file_path, verbose=1)
         with pytest.raises(CalledProcessError) as cm:
-            Pipeline(config_file_path=output_file_path, verbose=1)
+            pipeline.run()
         assert "'pip', 'install', 'no-existent-package']' returned non-zero exit status 1." in str(cm.value)
         Path(output_file_path).unlink(missing_ok=True)
+
+    def test_custom_dependencies_are_prepared_before_pipeline_steps(self):
+        """Ensure custom dependencies are prepared together before pipeline execution."""
+        calls = []
+        with patch(
+            "paidiverpy.pipeline.pipeline.check_and_install_dependencies",
+            side_effect=lambda dependencies, paths: calls.append((dependencies, paths)),
+        ):
+            pipeline = Pipeline(config_file_path="tests/config_files/custom_layer/config_custom_algorithm2.yml", verbose=1)
+
+            assert calls == []
+            pipeline._prepare_custom_dependencies()  # noqa: SLF001
+
+        assert calls == [(["scikit-learn", "numpy"], [])]
+
+    def test_custom_layer_installs_dependencies_when_run_standalone(self):
+        """Ensure standalone custom layers install declared dependencies on run."""
+        calls = []
+        layer = CustomLayer.__new__(CustomLayer)
+        layer.set_dependencies_prepared(False)
+        layer.step_metadata = {"name": "missing_method", "dependencies": ["scikit-learn"]}
+        layer.raise_error = False
+        layer.logger = Mock()
+
+        with patch(
+            "paidiverpy.custom_layer.custom_layer.check_and_install_dependencies",
+            side_effect=lambda dependencies, path: calls.append((dependencies, path)),
+        ):
+            layer.run()
+
+        assert calls == [(["scikit-learn"], None)]
 
     def test_custom_algorithm_dataset(self):
         """Test generating a Pipeline with Custom Algorithm on dataset."""

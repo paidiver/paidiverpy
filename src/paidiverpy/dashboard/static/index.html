@@ -129,6 +129,13 @@
             ></svg>
             <div id="memory-tooltip" hidden></div>
           </div>
+          <div id="pipeline-progress" class="pipeline-progress" hidden aria-live="polite">
+            <div class="pipeline-progress-label">
+              <span id="pipeline-progress-phase"></span>
+              <span id="pipeline-progress-count"></span>
+            </div>
+            <progress id="pipeline-progress-bar" max="1" value="0"></progress>
+          </div>
           <pre
             id="console"
           ><span class="muted">Choose a demo or create a pipeline, then press Run pipeline.</span></pre>

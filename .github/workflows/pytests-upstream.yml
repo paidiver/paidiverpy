@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: "0 0 * * *" # Daily at 00:00 UTC
   workflow_dispatch:
+    inputs:
+      full_matrix:
+        description: Run latest-dependency tests across all branches, Python versions, and operating systems
+        type: boolean
+        default: false
 
 jobs:
   upstream-latest:
@@ -21,9 +26,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        branch: ["main", "dev"]
-        python-version: ["3.10", "3.11", "3.12"]
-        os: ["ubuntu-latest", "macos-latest", "windows-latest"]
+        branch: ${{ fromJSON(inputs.full_matrix && '["main","dev"]' || '["dev"]') }}
+        python-version: ${{ fromJSON(inputs.full_matrix && '["3.11","3.12","3.13"]' || '["3.13"]') }}
+        os: ${{ fromJSON(inputs.full_matrix && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest"]') }}
 
     steps:
       - name: Checkout ${{ matrix.branch }}
@@ -35,26 +40,17 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-          cache: pip
-          cache-dependency-path: pyproject.toml
 
-      - name: Install package and notebook tools
-        run: python -m pip install -e ".[test,gui,notebooks]"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+
+      - name: Install package and test tools
+        run: uv sync --upgrade --extra test --extra gui
 
       - name: Test with pytest
         run: |
-          pytest -ra -v -s \
-            --cov \
-            --cov-report xml:cov.xml \
-            --cov-report term-missing \
+          uv run --locked pytest --no-cov -ra -v -s \
             --junitxml=junit.xml -o junit_family=legacy
-
-      - name: Run Notebooks in "examples/example_notebooks"
-        run: |
-          for notebook in examples/example_notebooks/*.ipynb; do
-            echo "Running $notebook..."
-            notebook_name=$(basename "$notebook")
-            executed_notebook="executed_$notebook_name"
-            (cd examples/example_notebooks && jupyter nbconvert --to notebook --execute "$notebook_name" --output "$executed_notebook") || exit 1
-            mv -f examples/example_notebooks/"$executed_notebook" examples/example_notebooks/"$notebook_name"
-          done

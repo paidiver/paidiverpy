@@ -73,7 +73,7 @@ def plot_results(results: list[dict[str, Any]], cluster_type: str, filename: str
     plt.savefig(f"{filename}.png")
 
     try:
-        import plotly.graph_objects as go  # type: ignore  # noqa: PGH003
+        import plotly.graph_objects as go  # type: ignore  # noqa: PGH003, PLC0415
     except ImportError:
         go = None
 

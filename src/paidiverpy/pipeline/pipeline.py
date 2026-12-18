@@ -3,7 +3,9 @@
 import gc
 import logging
 from collections.abc import Callable
+from contextlib import nullcontext
 from importlib.resources import files
+from pathlib import Path
 from time import perf_counter
 from typing import Any
 import dask
@@ -17,10 +19,13 @@ from paidiverpy.metadata_parser import MetadataParser
 from paidiverpy.open_layer import OpenLayer
 from paidiverpy.pipeline.events import RunEvent
 from paidiverpy.pipeline.pipeline_params import STEPS_CLASS_TYPES
+from paidiverpy.pipeline.progress import ProgressObserver
 from paidiverpy.utils import formating_html
 from paidiverpy.utils.docker import is_running_in_docker
 from paidiverpy.utils.exceptions import raise_value_error
+from paidiverpy.utils.install_packages import _normalise_dependencies
 from paidiverpy.utils.install_packages import check_and_install_dependencies
+from paidiverpy.utils.logging_functions import VerboseLevel
 from paidiverpy.utils.parallellisation import parse_parallellisation_params
 
 STEP_WITHOUT_PARAMS = 2
@@ -45,6 +50,8 @@ class Pipeline(Paidiverpy):
         steps (list[tuple], optional): The steps of the pipeline.
         track_changes (bool): Whether to track changes. Defaults to None, which means
             it will be set to the value of the configuration file.
+        event_callback (Callable[[RunEvent], None] | None): Optional event observer. When omitted,
+            progress is displayed in the terminal or notebook at info verbosity.
         logger (logging.Logger): The logger object.
         raise_error (bool): Whether to raise an error.
         verbose (int): verbose level (0 = none, 1 = errors/warnings, 2 = info).
@@ -74,6 +81,7 @@ class Pipeline(Paidiverpy):
             verbose=verbose,
         )
         self.event_callback = event_callback
+        self._progress_observer = ProgressObserver() if event_callback is None and self.verbose >= VerboseLevel.INFO else None
         self.client = parse_parallellisation_params(self.config.general)
         if steps is None:
             steps = self._convert_config_to_steps()
@@ -108,12 +116,24 @@ class Pipeline(Paidiverpy):
         try:
             self._validate_pipeline()
             self._validate_from_step(from_step)
+            self._prepare_custom_dependencies()
             self._log_client_info()
 
             self._run_steps()
-            self._emit_event(RunEvent(type="compute_started"))
-            self._compute_images()
-            self._emit_event(RunEvent(type="compute_completed"))
+            compute_started = perf_counter()
+            self._emit_event(RunEvent(type="compute_started", message="Materializing image data"))
+            try:
+                self._compute_images()
+            except Exception as exc:
+                self._emit_event(
+                    RunEvent(
+                        type="compute_failed",
+                        duration_seconds=perf_counter() - compute_started,
+                        message=str(exc),
+                    )
+                )
+                raise
+            self._emit_event(RunEvent(type="compute_completed", duration_seconds=perf_counter() - compute_started))
             if save_images:
                 self._emit_event(RunEvent(type="save_started"))
                 self.save_images()
@@ -125,6 +145,23 @@ class Pipeline(Paidiverpy):
             if self.client is not None and close_client:
                 self.client.close()
         self._emit_event(RunEvent(type="pipeline_completed", duration_seconds=perf_counter() - started))
+
+    def save_images(
+        self,
+        step: str | int | None = None,
+        image_format: str = "png",
+        output_path: str | Path | None = None,
+    ) -> None:
+        """Save images and emit progress for completed image writes."""
+        previous_callback = self.images.progress_callback
+        if self.event_callback is not None or self._progress_observer is not None:
+            self.images.progress_callback = self._emit_image_saving_progress
+        try:
+            super().save_images(step=step, image_format=image_format, output_path=output_path)
+        finally:
+            self.images.progress_callback = previous_callback
+            if self._progress_observer is not None:
+                self._progress_observer.close()
 
     def _run_steps(self) -> None:
         """Run the configured processing steps."""
@@ -151,6 +188,8 @@ class Pipeline(Paidiverpy):
                         step_name=step_name,
                         parameters=step_params,
                     )
+                    if isinstance(step_instance, OpenLayer) and (self.event_callback is not None or self._progress_observer is not None):
+                        step_instance.progress_callback = self._emit_image_loading_progress
                     self.set_metadata(dataset_metadata={"input_path": str(self.config.general.input_path)})
                 elif step_class.__name__ == "CustomLayer":
                     step_instance = self.process_custom_algorithm(step_params, index - 1)
@@ -195,11 +234,40 @@ class Pipeline(Paidiverpy):
 
     def _emit_event(self, event: RunEvent) -> None:
         """Notify an optional observer without coupling core execution to a UI."""
-        if self.event_callback is not None:
+        callback = self.event_callback
+        if callback is None:
+            callback = self._progress_observer
+        if callback is not None:
             try:
-                self.event_callback(event)
+                callback(event)
             except Exception:
                 self.logger.exception("Pipeline event callback failed for event '%s'", event.type)
+
+    def _emit_image_loading_progress(self, completed: int, total: int, elapsed_seconds: float) -> None:
+        """Create an image-loading progress event from the raw loader's counters."""
+        self._emit_event(
+            RunEvent(
+                type="progress",
+                phase="image_loading",
+                completed=completed,
+                total=total,
+                unit="images",
+                elapsed_seconds=elapsed_seconds,
+            )
+        )
+
+    def _emit_image_saving_progress(self, completed: int, total: int, elapsed_seconds: float) -> None:
+        """Create an image-saving progress event from completed image writes."""
+        self._emit_event(
+            RunEvent(
+                type="progress",
+                phase="image_saving",
+                completed=completed,
+                total=total,
+                unit="images",
+                elapsed_seconds=elapsed_seconds,
+            )
+        )
 
     def _compute_images(self) -> None:
         """Materialize any dask-backed images after the step pipeline finishes."""
@@ -209,7 +277,8 @@ class Pipeline(Paidiverpy):
                 dataset = self.client.gather(future)
                 self.images.set_images(dataset)
             else:
-                with dask.config.set(scheduler="threads", num_workers=self.n_jobs), ProgressBar():
+                progress = ProgressBar() if self.event_callback is None and self._progress_observer is None else nullcontext()
+                with dask.config.set(scheduler="threads", num_workers=self.n_jobs), progress:
                     self.images.set_images(dask.compute(self.images.images))
         if isinstance(self.images.images, tuple):
             self.images.set_images(self.images.images[0])
@@ -254,12 +323,14 @@ class Pipeline(Paidiverpy):
             msg = f"Class {class_name} not found in file {file_path} for custom algorithm {algorithm_name}"
             self.logger.error(msg)
             raise AttributeError(msg) from e
-        return step_class(
+        custom_layer = step_class(
             paidiverpy=self,
             step_name=algorithm_name,
             parameters=step_params,
             config_index=config_index,
         )
+        custom_layer.set_dependencies_prepared(True)
+        return custom_layer
 
     def _validate_pipeline(self) -> None:
         """Validate the pipeline.
@@ -271,7 +342,6 @@ class Pipeline(Paidiverpy):
             self.logger.error("No steps defined for the pipeline")
             msg = "No steps defined for the pipeline"
             raise ValueError(msg)
-        self._install_additional_dependencies()
 
     def _validate_from_step(self, from_step: int | None) -> None:
         """Validate the from_step parameter."""
@@ -300,12 +370,20 @@ class Pipeline(Paidiverpy):
                 self.client.dashboard_link,
             )
 
-    def _install_additional_dependencies(self) -> None:
-        """Install additional dependencies for the pipeline."""
-        for step in self.steps:
+    def _prepare_custom_dependencies(self) -> None:
+        """Install all custom-algorithm dependencies before running pipeline steps."""
+        dependencies: list[str] = []
+        dependencies_paths: list[str] = []
+        for index, step in enumerate(self.steps):
+            if index <= self.runned_steps:
+                continue
             _, step_class, step_params = self._get_steps_params(step)
             if step_class.__name__ == "CustomLayer":
-                check_and_install_dependencies(step_params.get("dependencies"), step_params.get("dependencies_path"))
+                dependencies.extend(_normalise_dependencies(step_params.get("dependencies")))
+                dependencies_path = step_params.get("dependencies_path")
+                if dependencies_path:
+                    dependencies_paths.append(dependencies_path)
+        check_and_install_dependencies(dependencies, dependencies_paths)
 
     def _get_steps_params(self, step: tuple[str, type, dict[str, Any]] | tuple[str, type]) -> tuple[str, type, dict[str, Any]]:
         """Get the parameters of the step.
@@ -320,7 +398,7 @@ class Pipeline(Paidiverpy):
             step_name, step_class, step_params = step
         return step_name, step_class, step_params
 
-    def export_config(self, output_path: str | None = None) -> None | str:
+    def export_config(self, output_path: str | None = None) -> str | None:
         """Export the configuration to a yaml file.
 
         Args:

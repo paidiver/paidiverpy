@@ -79,7 +79,7 @@ For RGBA data, use the corresponding RGBA/BGRA conversions when the operation re
 .. note::
 
    If your algorithm requires external libraries, import them directly within the file containing your custom class.
-
+   The CustomLayer installs declared dependencies before running the custom algorithm.
 
 Configuration File
 ------------------
@@ -98,7 +98,9 @@ After creating your custom algorithm, specify it in the configuration file as a 
         name: "my_custom_algorithm"   # Name of the algorithm and the method in the class
         file_path: "/path/to/file.py" # Path to the module implementing the custom algorithm
         class_name: "MyCustomClass"        # Name of the custom algorithm class
-        dependencies: "marimba,scikit-learn==0.24.2"
+        dependencies:
+          - "marimba"
+          - "scikit-learn==0.24.2"
         dependencies_path: "/path/to/requirements.txt"  # Optional path to a requirements file
         params:                       # Algorithm parameters
           some_param: 10
@@ -112,14 +114,33 @@ In this example:
 * The algorithm accepts parameters such as `some_param` (set to 10) and `another_param` (set to 0.5).
 * External dependencies are declared in two ways:
 
-  * As a comma-separated string in the `dependencies` field (e.g., `marimba`, `scikit-learn==0.24.2`).
+  * As a requirement or list of requirements in the `dependencies` field. It also accepts comma-separated strings.
   * Via a `requirements.txt` file specified with the `dependencies_path` field.
-* There is no preferred method for declaring dependencies—either or both can be used. If both are provided, **both sets** will be installed before executing the algorithm.
+* Either or both fields can be used. If both are provided, pip resolves both sets together before executing the algorithm.
 * Since the `processing_type` parameter is not explicitly set, the algorithm defaults to **image-level processing**, meaning each image will be processed individually.
 
 .. admonition:: Important
 
-  You only need to specify external packages as dependencies. Packages already available in your environment or included with `paidiverpy` do not need to be listed and will be ignored.
+  Packages that are already installed at a version satisfying the requirement will not be reinstalled by pip.
+  Because of that, for reproducible runs, it is recommended to install custom-algorithm packages into the same environment
+  that runs PaidiverPy before starting the pipeline:
+
+  .. code-block:: bash
+
+    python -m pip install -r custom-requirements.txt
+
+  You can use the environment's package manager instead, for example ``conda
+  install`` or ``uv pip install``. If you pre-install the packages, omit the
+  ``dependencies`` and ``dependencies_path`` fields below to avoid installing
+  packages during the run.
+
+  Automatic installation needs access to the configured package index. Common
+  failures include missing pip, a requirements file that cannot be found, no
+  compatible package version for the active Python version, or conflicting
+  requirements. Check the error reported by pip and verify the environment and
+  package versions. Only enable automatic installation for trusted configuration
+  files and requirements, since installing a package can execute its build code.
+
 
 Dataset-level Processing
 -------------------------
@@ -139,7 +160,9 @@ This will ensure that the `process` method receives a list of images instead of 
         name: "my_custom_algorithm"
         file_path: "/path/to/file.py"
         class_name: "MyCustomClass"
-        dependencies: "marimba,scikit-learn==0.24.2"
+        dependencies:
+          - "marimba"
+          - "scikit-learn==0.24.2"
         dependencies_path: "/path/to/requirements.txt"
         processing_type: "dataset"  # Set to 'dataset' for dataset-level processing
         params:

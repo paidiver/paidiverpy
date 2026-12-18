@@ -1,13 +1,15 @@
 name: Python package
 
 on:
-  push:
-    branches:
-    - dev
   pull_request:
     branches:
     - main
     - dev
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -24,8 +26,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ['ubuntu-latest', 'macos-latest', 'windows-latest']
-        python-version: ['3.10', '3.11', '3.12']
+        include:
+          - os: ubuntu-latest
+            python-version: "3.11"
+            full_test: true
+            coverage: false
+          - os: ubuntu-latest
+            python-version: "3.12"
+            full_test: true
+            coverage: true
+          - os: ubuntu-latest
+            python-version: "3.13"
+            full_test: true
+            coverage: false
+          - os: macos-latest
+            python-version: "3.13"
+            full_test: false
+            coverage: false
+          - os: windows-latest
+            python-version: "3.13"
+            full_test: false
+            coverage: false
 
     steps:
       - uses: actions/checkout@v4
@@ -34,26 +55,43 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-          cache: pip
-          cache-dependency-path: pyproject.toml
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
 
       - name: Install package and test tools
-        run: python -m pip install -e ".[test,gui]" build
+        run: uv sync --locked --extra test --extra gui
 
       - name: Verify dashboard CLI
+        if: ${{ matrix.coverage || !matrix.full_test }}
         run: |
-          paidiverpy --gui --help
+          uv run --locked paidiverpy --gui --help
 
-      - name: Test with pytest
+      - name: Test with pytest and coverage
+        if: ${{ matrix.coverage }}
         run: |
-          pytest -ra -v -s \
+          uv run --locked pytest -ra -v -s \
             --cov \
             --cov-report xml:cov.xml \
             --cov-report term-missing \
             --junitxml=junit.xml -o junit_family=legacy
 
+      - name: Test with pytest
+        if: ${{ matrix.full_test && !matrix.coverage }}
+        run: |
+          uv run --locked pytest --no-cov -ra -v -s \
+            --junitxml=junit.xml -o junit_family=legacy
+
+      - name: Run cross-platform smoke tests
+        if: ${{ !matrix.full_test }}
+        run: |
+          uv run --locked pytest --no-cov -ra -v -s tests/test_pipeline_events.py
+
       - name: Upload coverage to Codecov
-        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12' && github.event_name == 'push'
+        if: ${{ matrix.coverage && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -61,39 +99,5 @@ jobs:
           fail_ci_if_error: true
 
       - name: Verify that we can build the package
-        run: |
-          python -m build
-
-      - name: Update conda meta file and commit
-        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12' && github.event_name == 'push'
-        run: |
-
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-
-          BRANCH="${{ github.ref_name }}"
-
-          git fetch origin "$BRANCH"
-          git checkout "$BRANCH"
-
-          sha256=$(sha256sum dist/*.tar.gz | cut -d ' ' -f 1)
-
-          if grep -q '{% set sha256' conda_recipes/meta.yaml; then
-              sed -i "s|{% set sha256 = .* %}|{% set sha256 = \"$sha256\" %}|" conda_recipes/meta.yaml
-          else
-              sed -i "1i{% set sha256 = \"$sha256\" %}" conda_recipes/meta.yaml
-          fi
-
-          if grep -q '{% set sha256' conda_recipes/meta_bioconda.yaml; then
-              sed -i "s|{% set sha256 = .* %}|{% set sha256 = \"$sha256\" %}|" conda_recipes/meta_bioconda.yaml
-          else
-              sed -i "1i{% set sha256 = \"$sha256\" %}" conda_recipes/meta_bioconda.yaml
-          fi
-
-          git add conda_recipes/meta_bioconda.yaml conda_recipes/meta.yaml
-          git commit -m "chore: update conda recipe" || true
-
-          git stash --all || true
-          git pull --rebase origin "$BRANCH"
-          git stash drop || true
-          git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git HEAD:"$BRANCH"
+        if: ${{ matrix.coverage }}
+        run: uv build

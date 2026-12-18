@@ -18,6 +18,10 @@ authors = [
 maintainers = [{name = "Tobias Ferreira", email = "tobias.ferreira@noc.ac.uk"}]
 classifiers = [
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Intended Audience :: Science/Research"
 ]
 
@@ -45,6 +49,7 @@ dependencies = [
   "opencv-python>=4.11",
   "rawpy>=0.24.0",
   "pydantic>=2.9.2",
+  "packaging>=24.2",
   "requests>=2.25.1",
   "xarray>=2024.12.0",
   ]
@@ -59,7 +64,7 @@ dev = [
     "coverage [toml]",
     "pytest",
     "pytest-cov",
-    "ruff==0.9.5",
+    "ruff==0.17.8",
     # "pyright",
     "sphinx",
     "sphinx_rtd_theme",
@@ -87,13 +92,17 @@ publishing = [
     "twine",
     "wheel",
 ]
-test = ["pytest >= 7.2.0", "pytest-cov"]
-notebooks = ["ipykernel", "nbconvert"]
+test = ["pip", "pytest >= 7.2.0", "pytest-cov"]
+custom = ["pip"]
+notebooks = ["ipykernel", "nbconvert", "ipywidgets>=8.1", "jupyterlab", "pip"]
 gui = [
     "fastapi>=0.115",
     "psutil>=6",
     "uvicorn>=0.30",
 ]
+
+[dependency-groups]
+lint = ["ruff==0.17.8"]
 
 [project.urls]
 Repository = "https://github.com/paidiver/paidiverpy"
@@ -177,6 +186,7 @@ ignore = [
     "PLR0913",
     "ERA001",  # Commented code
     "PD011",
+    "CPY001", # Missing copyright notice
 
 ]
 pydocstyle.convention = "google"
@@ -194,6 +204,8 @@ known-first-party = ["paidiverpy"]
 force-single-line = true
 no-lines-before = ["future","standard-library","third-party","first-party","local-folder"]
 
+[tool.ruff.lint.pylint]
+max-positional-args = 14
 
 [tool.bumpversion]
 current_version = "0.4.3"  # Current version

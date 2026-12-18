@@ -6,6 +6,10 @@ on:
       - main
       - dev
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   run-notebooks:
     if: github.actor != 'github-actions[bot]'
@@ -20,11 +24,15 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
 
       - name: Install package and notebook tools
-        run: python -m pip install ".[notebooks]"
+        run: uv sync --locked --extra notebooks
 
       - name: Run Notebooks in "examples/example_notebooks"
         run: |
@@ -33,7 +41,7 @@ jobs:
             notebook_name=$(basename "$notebook")
             executed_notebook="executed_$notebook_name"
             # Execute the notebook and save it as executed_<name>
-            (cd examples/example_notebooks && jupyter nbconvert --to notebook --execute "$notebook_name" --output "$executed_notebook") || exit 1
+            (cd examples/example_notebooks && uv run --locked --extra notebooks jupyter nbconvert --to notebook --execute "$notebook_name" --output "$executed_notebook") || exit 1
             # Rename the executed notebook to the original notebook name, overwriting it if necessary
             mv -f examples/example_notebooks/"$executed_notebook" examples/example_notebooks/"$notebook_name"
           done

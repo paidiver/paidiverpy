@@ -39,7 +39,7 @@ def test_step_config_and_parallelisation(monkeypatch: pytest.MonkeyPatch):
     assert parallellisation.get_n_jobs(1) == 1
 
     seen = {}
-    monkeypatch.setattr(parallellisation.dask.config, "set", lambda cfg: seen.update(cfg))
+    monkeypatch.setattr(parallellisation.dask.config, "set", seen.update)
     parallellisation.update_dask_config({"scheduler": "threads"})
     assert seen["scheduler"] == "threads"
     parallellisation.update_dask_config(None)

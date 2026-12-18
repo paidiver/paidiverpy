@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 import dask.array as da
 import numpy as np
+import pandas as pd
 from IPython.display import HTML
 from PIL import Image
 from shapely import Polygon
@@ -460,8 +461,6 @@ def style_json_yaml(value: Any) -> str:  # noqa: ANN401
     Returns:
         str: The styled value.
     """
-    import pandas as pd
-
     if isinstance(value, str):
         output = f'<span class="ppy-json-string">"{escape(value)}"</span>'
     elif isinstance(value, int | float):

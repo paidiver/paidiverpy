@@ -235,12 +235,15 @@ def test_install_packages_helpers(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         tmp_path (Path): A temporary directory provided by pytest for testing file operations.
         monkeypatch (pytest.MonkeyPatch): A pytest fixture for monkeypatching functions and attributes during tests.
     """
+    monkeypatch.setattr(install_utils, "find_spec", lambda _name: object())
+    monkeypatch.setattr(install_utils, "is_running_in_docker", lambda: False)
+    monkeypatch.setattr(install_utils.subprocess, "check_call", lambda _command: None)
     monkeypatch.setattr(install_utils, "is_package_installed", lambda _name: True)
     install_utils.check_and_install_dependencies("pytest,ruff", None)
 
     called = []
     monkeypatch.setattr(install_utils, "is_package_installed", lambda _name: False)
-    monkeypatch.setattr(install_utils.subprocess, "check_call", lambda cmd: called.append(cmd))
+    monkeypatch.setattr(install_utils.subprocess, "check_call", called.append)
     install_utils.check_and_install_dependencies("example_pkg==1.0.0", None)
     assert called
 
@@ -248,8 +251,58 @@ def test_install_packages_helpers(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     dep_file.write_text("foo_pkg==0.1.0\n", encoding="utf-8")
     install_utils.check_and_install_dependencies(None, dep_file)
 
-    with pytest.raises(ValueError, match="Invalid package name"):
+    with pytest.raises(ValueError, match="Invalid package requirement"):
         install_utils.check_and_install_dependencies("bad;name", None)
+
+
+def test_install_packages_normalises_requirements():
+    """Normalize strings and requirement sequences without splitting version constraints."""
+    assert install_utils._normalise_dependencies("scikit-learn,numpy==2.0") == ["scikit-learn", "numpy==2.0"]  # noqa: SLF001
+    assert install_utils._normalise_dependencies("numpy>=1.26,<2") == ["numpy>=1.26,<2"]  # noqa: SLF001
+    assert install_utils._normalise_dependencies(["pillow>=10", "scikit-learn~=1.5"]) == [  # noqa: SLF001
+        "pillow>=10",
+        "scikit-learn~=1.5",
+    ]
+
+
+def test_install_packages_passes_requirements_and_files_to_pip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Pass requirement files and inline requirements to a single pip invocation."""
+    requirements_file = tmp_path / "requirements.txt"
+    requirements_file.write_text("# valid pip requirements syntax\nnumpy>=1.26,<2\n", encoding="utf-8")
+    calls = []
+    monkeypatch.setattr(install_utils, "find_spec", lambda _name: object())
+    monkeypatch.setattr(install_utils, "is_running_in_docker", lambda: False)
+    monkeypatch.setattr(install_utils.subprocess, "check_call", calls.append)
+
+    install_utils.check_and_install_dependencies(["scikit-learn>=1.5,<2"], requirements_file)
+
+    assert calls == [
+        [
+            install_utils.sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "-r",
+            str(requirements_file),
+            "scikit-learn>=1.5,<2",
+        ],
+    ]
+
+
+def test_install_packages_requires_pip_only_when_dependencies_are_declared(monkeypatch: pytest.MonkeyPatch):
+    """Allow empty declarations without pip and report missing pip for declared requirements."""
+    monkeypatch.setattr(install_utils, "find_spec", lambda _name: None)
+
+    install_utils.check_and_install_dependencies(None, None)
+
+    with pytest.raises(ModuleNotFoundError, match="requires pip"):
+        install_utils.check_and_install_dependencies("scikit-learn", None)
+
+
+def test_install_packages_rejects_invalid_requirement():
+    """Reject malformed requirement declarations."""
+    with pytest.raises(ValueError, match="Invalid package requirement"):
+        install_utils._normalise_dependencies("bad;name")  # noqa: SLF001
 
 
 def test_install_packages_is_package_installed(monkeypatch: pytest.MonkeyPatch):
@@ -315,7 +368,7 @@ def test_locals_get_version_and_show_versions(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(local_utils, "pip_version", lambda _name: "0.0.0")
     assert local_utils.get_version("pkg") == "-"
 
-    monkeypatch.setattr(local_utils, "get_sys_info", lambda: [("python", "3.10")])
+    monkeypatch.setattr(local_utils, "get_sys_info", lambda: [("python", "3.13")])
     monkeypatch.setattr(local_utils, "get_version", lambda _name: "1.2.3")
 
     buffer_std = io.StringIO()
@@ -395,7 +448,7 @@ def test_data_load_docker_branch(tmp_path: pytest.TempPathFactory, monkeypatch: 
     monkeypatch.setattr(helper, "copy_files_docker", lambda *_args: None)
 
     saved = {}
-    monkeypatch.setattr(helper, "save_persistent_paths", lambda paths: saved.update(paths))
+    monkeypatch.setattr(helper, "save_persistent_paths", saved.update)
 
     monkeypatch.setattr(data_utils, "CACHE_DIR", tmp_path)
 
@@ -482,7 +535,7 @@ def test_locals_show_versions_conda_format(monkeypatch: pytest.MonkeyPatch):
 
 def test_locals_show_versions_standard_format(monkeypatch: pytest.MonkeyPatch):
     """Test show_versions with conda=False."""
-    monkeypatch.setattr(local_utils, "get_sys_info", lambda: [("python", "3.10")])
+    monkeypatch.setattr(local_utils, "get_sys_info", lambda: [("python", "3.13")])
     monkeypatch.setattr(local_utils, "get_version", lambda _name: "1.0.0")
 
     output = io.StringIO()

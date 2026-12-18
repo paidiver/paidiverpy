@@ -411,11 +411,17 @@
                             "type": "string"
                         },
                         {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        {
                             "type": "null"
                         }
                     ],
                     "default": null,
-                    "description": "Dependencies for the custom step. It should be a string with each dependency separated by commas.",
+                    "description": "PEP 508 requirements for the custom step. A comma-separated string is supported for compatibility.",
                     "title": "Dependencies"
                 },
                 "dependencies_path": {
