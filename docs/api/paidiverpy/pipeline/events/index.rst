@@ -25,7 +25,22 @@ Module Contents
 .. py:class:: RunEvent
 
    
-   A lifecycle event produced while a pipeline executes.
+   A lifecycle or progress event produced while a pipeline executes.
+
+   Lifecycle events retain their existing fields. Progress updates use
+   ``type="progress"`` and include:
+
+   - ``phase``: one of ``metadata``, ``image_loading``, ``step_preparation``,
+     ``image_computation``, ``image_saving``, or ``preview_generation``.
+   - ``completed`` and ``unit``: the completed work count and what it counts,
+     such as images or Dask tasks.
+   - ``total``: the total work count, or omitted when unknown.
+   - ``elapsed_seconds``: elapsed time since the phase began, when available.
+   - ``estimated_remaining_seconds``: included only when a reliable estimate
+     is available and the total is known.
+
+   Counts refer only to their stated unit. Do not interpret Dask task counts
+   as image counts unless the tasks have been mapped to images.
 
 
 

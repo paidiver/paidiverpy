@@ -25,7 +25,7 @@ jobs:
       fail-fast: false
       matrix:
         os: ['ubuntu-latest', 'macos-latest', 'windows-latest']
-        python-version: ['3.10', '3.11', '3.12']
+        python-version: ['3.10', '3.11', '3.12', '3.13']
 
     steps:
       - uses: actions/checkout@v4
@@ -34,19 +34,23 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-          cache: pip
-          cache-dependency-path: pyproject.toml
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
 
       - name: Install package and test tools
-        run: python -m pip install -e ".[test,gui]" build
+        run: uv sync --locked --extra test --extra gui
 
       - name: Verify dashboard CLI
         run: |
-          paidiverpy --gui --help
+          uv run --locked paidiverpy --gui --help
 
       - name: Test with pytest
         run: |
-          pytest -ra -v -s \
+          uv run --locked pytest -ra -v -s \
             --cov \
             --cov-report xml:cov.xml \
             --cov-report term-missing \
@@ -61,8 +65,7 @@ jobs:
           fail_ci_if_error: true
 
       - name: Verify that we can build the package
-        run: |
-          python -m build
+        run: uv build
 
       - name: Update conda meta file and commit
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12' && github.event_name == 'push'

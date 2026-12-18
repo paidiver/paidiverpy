@@ -129,8 +129,7 @@ Requirements
 
 .. code-block:: bash
 
-    $ pip install -e .
-    $ pip install -r docs/requirements.txt
+    $ uv sync --locked --extra docs
 
 Building the documentation
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -139,7 +138,7 @@ Navigate to your local ``paidiverpy/docs/`` directory in the console and run:
 
 .. code-block:: bash
 
-    make html
+    uv run --locked make html
 
 Then you can find the HTML output in the folder ``paidiverpy/docs/_build/html/``.
 
@@ -151,8 +150,8 @@ If you want to do a full clean build, do:
 
 .. code-block:: bash
 
-    make clean
-    make html
+    uv run --locked make clean
+    uv run --locked make html
 
 Sphinx normally downloads and caches external intersphinx inventories so that
 API names can link to the Python, NumPy, Pandas, Matplotlib and IPython
@@ -161,7 +160,7 @@ unavailable or restricted, skip those downloads with:
 
 .. code-block:: bash
 
-    make html-offline
+    uv run --locked make html-offline
 
 
 .. _working.code:
@@ -283,10 +282,19 @@ Virtual environment
 -------------------
 
 
-Use either `conda` or `venv` to isolate Python. Pip installs the package
-dependencies and the selected development tools from ``pyproject.toml``.
+Use uv to create a locked development environment, or use Conda with pip if
+you prefer the existing Conda workflow.
 
-- Option A: conda
+- Option A: uv
+
+  .. code-block:: bash
+
+   uv sync --locked --extra dev --extra test --extra gui
+
+  Add ``--extra docs`` or ``--extra notebooks`` when needed. Run project tools
+  with ``uv run --locked``, for example ``uv run --locked pytest``.
+
+- Option B: Conda
 
   .. code-block:: bash
 
@@ -295,18 +303,8 @@ dependencies and the selected development tools from ``pyproject.toml``.
 
    python -m pip install -e ".[dev,test,gui]"
 
-- Option B: venv
-
-  .. code-block:: bash
-
-
-   python -m venv env
-   source env/bin/activate
-
-   python -m pip install -e ".[dev,test,gui]"
-
-Include ``docs`` or ``notebooks`` among the extras if you need to build the
-documentation or run the example notebooks.
+Pip installation remains supported for contributors using Conda or another
+environment manager.
 
 ---
 
@@ -322,25 +320,20 @@ Thus, good style is a requirement for submitting code to *paidiverpy*.
 Code Formatting
 ---------------
 
-*paidiverpy* uses `ruff <https://github.com/charliermarsh/ruff>`_ for code linting and formatting.
+*paidiverpy* uses `Ruff <https://docs.astral.sh/ruff/>`_ for code linting and formatting.
 
-To install `ruff`, use `pip`:
+Install the ``dev`` extra in the uv environment, then run Ruff:
 
 .. code-block:: bash
 
-   pip install ruff
+   uv sync --locked --extra dev
 
 And then run from the root of the paidiverpy repository:
 
 .. code-block:: bash
 
-   ruff .
-
-To qualify your code.
-
-.. code-block:: bash
-
-   ruff check .
+   uv run --locked ruff check .
+   uv run --locked ruff format --check
 
 
 .. _contributing.code:

@@ -30,24 +30,16 @@ You can also build the package from source. To do so, you need to clone the repo
   cd paidiverpy
 
 
-2. (Optional) Create a Python virtual environment to manage dependencies separately from other projects. For example, using `conda`:
+2. Install the paidiverpy package:
+
+We recommend using a virtual environment to avoid conflicts with other packages. You can create a virtual environment using `uv`:
 
 .. code-block:: text
 
-  conda env create -f environment.yml
-  conda activate Paidiverpy
+  uv venv
+  uv pip install -e .
 
-3. Install the paidiverpy package:
-
-The Conda environment supplies Python and pip. Installing Paidiverpy also
-installs its runtime dependencies from the package metadata.
-
-.. code-block:: text
-
-  python -m pip install -e .
-
-To include a Jupyter kernel and notebook execution tools, use
-``python -m pip install -e ".[notebooks]"`` instead.
+Add the notebook extra with ``uv pip install -e ".[notebooks]"``.
 
 - **Use the Docker image**:
 

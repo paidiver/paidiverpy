@@ -10,6 +10,7 @@ For user-facing documentation, see [README.rst](README.rst).
 * 3.10
 * 3.11
 * 3.12
+* 3.13
 
 ---
 
@@ -27,30 +28,31 @@ git clone git@github.com:paidiver/paidiverpy.git
 cd paidiverpy
 ```
 
-### 2. Create environment and install package
+### 2. Create an environment and install the package
 
-#### Option A: Conda
+#### Option A: uv
+
+```bash
+uv sync --locked --extra dev --extra test --extra gui
+```
+
+This creates a project-local `.venv` and installs the locked development and
+test dependencies. Add `--extra docs` or `--extra notebooks` when you need to
+build the documentation or run the example notebooks.
+
+#### Option B: Conda
 
 ```bash
 conda env create -f environment.yml
 conda activate Paidiverpy
 
-# Install the package and the tools needed for development and tests.
 python -m pip install -e ".[dev,test,gui]"
 ```
 
-Conda provides Python and pip. Pip installs Paidiverpy and its dependencies
-from `pyproject.toml`. Include `docs` or `notebooks` in the same install
-command when you need Sphinx or a Jupyter kernel.
+The Conda environment remains available for contributors who prefer it. Pip
+also remains supported for installing Paidiverpy outside a uv-managed project
+environment.
 
-#### Option B: venv
-
-```bash
-python -m venv env
-source env/bin/activate
-
-python -m pip install -e ".[dev,test,gui]"
-```
 ---
 
 ## Testing
@@ -58,14 +60,14 @@ python -m pip install -e ".[dev,test,gui]"
 Run tests with:
 
 ```bash
-pytest -v
+uv run --locked pytest -v
 ```
 
 ### Coverage
 
 ```bash
-coverage run
-coverage report
+uv run --locked coverage run
+uv run --locked coverage report
 ```
 
 HTML and other output formats are available. See `coverage help`.
@@ -74,14 +76,14 @@ HTML and other output formats are available. See `coverage help`.
 
 ## Linting & Code Style
 
-This project uses [ruff](https://beta.ruff.rs/docs/) for linting and [yapf](https://github.com/google/yapf) for formatting.
+This project uses [Ruff](https://docs.astral.sh/ruff/) for linting and formatting.
 
 ```bash
 # lint check
-ruff check .
+uv run --locked ruff check .
 
 # lint with auto-fix
-ruff check . --fix
+uv run --locked ruff check . --fix
 ```
 
 Enable git pre-commit hook for automatic linting:
@@ -101,22 +103,20 @@ git config --local core.hooksPath .githooks
 Build locally:
 
 ```bash
-cd docs
-make html
+uv run --locked make -C docs html
 ```
 
 Or, without `make`:
 
 ```bash
-sphinx-build -b html docs docs/_build/html
+uv run --locked sphinx-build -b html docs docs/_build/html
 ```
 
 Check for undocumented objects:
 
 ```bash
-cd docs
-make coverage
-cat _build/coverage/python.txt
+uv run --locked make -C docs coverage
+cat docs/_build/coverage/python.txt
 ```
 
 ---
@@ -129,9 +129,9 @@ Version is managed in `pyproject.toml` with [bump-my-version](https://github.com
 Examples:
 
 ```bash
-bump-my-version bump major  # 0.3.2 → 1.0.0
-bump-my-version bump minor  # 0.3.2 → 0.4.0
-bump-my-version bump patch  # 0.3.2 → 0.3.3
+uv run --locked bump-my-version bump major  # 0.3.2 → 1.0.0
+uv run --locked bump-my-version bump minor  # 0.3.2 → 0.4.0
+uv run --locked bump-my-version bump patch  # 0.3.2 → 0.3.3
 ```
 
 ---
@@ -148,7 +148,7 @@ Releases consist of three parts:
 * Run tests:
 
   ```bash
-  pytest -v
+  uv run --locked pytest -v
   ```
 
 ### 2. Publish to PyPI

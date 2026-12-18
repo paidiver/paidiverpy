@@ -315,7 +315,7 @@ def test_locals_get_version_and_show_versions(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(local_utils, "pip_version", lambda _name: "0.0.0")
     assert local_utils.get_version("pkg") == "-"
 
-    monkeypatch.setattr(local_utils, "get_sys_info", lambda: [("python", "3.10")])
+    monkeypatch.setattr(local_utils, "get_sys_info", lambda: [("python", "3.13")])
     monkeypatch.setattr(local_utils, "get_version", lambda _name: "1.2.3")
 
     buffer_std = io.StringIO()
@@ -482,7 +482,7 @@ def test_locals_show_versions_conda_format(monkeypatch: pytest.MonkeyPatch):
 
 def test_locals_show_versions_standard_format(monkeypatch: pytest.MonkeyPatch):
     """Test show_versions with conda=False."""
-    monkeypatch.setattr(local_utils, "get_sys_info", lambda: [("python", "3.10")])
+    monkeypatch.setattr(local_utils, "get_sys_info", lambda: [("python", "3.13")])
     monkeypatch.setattr(local_utils, "get_version", lambda _name: "1.0.0")
 
     output = io.StringIO()

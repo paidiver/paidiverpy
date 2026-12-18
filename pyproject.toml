@@ -18,6 +18,10 @@ authors = [
 maintainers = [{name = "Tobias Ferreira", email = "tobias.ferreira@noc.ac.uk"}]
 classifiers = [
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Intended Audience :: Science/Research"
 ]
 
@@ -87,7 +91,7 @@ publishing = [
     "twine",
     "wheel",
 ]
-test = ["pytest >= 7.2.0", "pytest-cov"]
+test = ["pip", "pytest >= 7.2.0", "pytest-cov"]
 notebooks = ["ipykernel", "nbconvert"]
 gui = [
     "fastapi>=0.115",
