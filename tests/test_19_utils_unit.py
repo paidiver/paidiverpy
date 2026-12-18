@@ -235,6 +235,9 @@ def test_install_packages_helpers(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         tmp_path (Path): A temporary directory provided by pytest for testing file operations.
         monkeypatch (pytest.MonkeyPatch): A pytest fixture for monkeypatching functions and attributes during tests.
     """
+    monkeypatch.setattr(install_utils, "find_spec", lambda _name: object())
+    monkeypatch.setattr(install_utils, "is_running_in_docker", lambda: False)
+    monkeypatch.setattr(install_utils.subprocess, "check_call", lambda _command: None)
     monkeypatch.setattr(install_utils, "is_package_installed", lambda _name: True)
     install_utils.check_and_install_dependencies("pytest,ruff", None)
 
@@ -248,8 +251,58 @@ def test_install_packages_helpers(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     dep_file.write_text("foo_pkg==0.1.0\n", encoding="utf-8")
     install_utils.check_and_install_dependencies(None, dep_file)
 
-    with pytest.raises(ValueError, match="Invalid package name"):
+    with pytest.raises(ValueError, match="Invalid package requirement"):
         install_utils.check_and_install_dependencies("bad;name", None)
+
+
+def test_install_packages_normalises_requirements():
+    """Normalize strings and requirement sequences without splitting version constraints."""
+    assert install_utils._normalise_dependencies("scikit-learn,numpy==2.0") == ["scikit-learn", "numpy==2.0"]  # noqa: SLF001
+    assert install_utils._normalise_dependencies("numpy>=1.26,<2") == ["numpy>=1.26,<2"]  # noqa: SLF001
+    assert install_utils._normalise_dependencies(["pillow>=10", "scikit-learn~=1.5"]) == [  # noqa: SLF001
+        "pillow>=10",
+        "scikit-learn~=1.5",
+    ]
+
+
+def test_install_packages_passes_requirements_and_files_to_pip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Pass requirement files and inline requirements to a single pip invocation."""
+    requirements_file = tmp_path / "requirements.txt"
+    requirements_file.write_text("# valid pip requirements syntax\nnumpy>=1.26,<2\n", encoding="utf-8")
+    calls = []
+    monkeypatch.setattr(install_utils, "find_spec", lambda _name: object())
+    monkeypatch.setattr(install_utils, "is_running_in_docker", lambda: False)
+    monkeypatch.setattr(install_utils.subprocess, "check_call", calls.append)
+
+    install_utils.check_and_install_dependencies(["scikit-learn>=1.5,<2"], requirements_file)
+
+    assert calls == [
+        [
+            install_utils.sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "-r",
+            str(requirements_file),
+            "scikit-learn>=1.5,<2",
+        ],
+    ]
+
+
+def test_install_packages_requires_pip_only_when_dependencies_are_declared(monkeypatch: pytest.MonkeyPatch):
+    """Allow empty declarations without pip and report missing pip for declared requirements."""
+    monkeypatch.setattr(install_utils, "find_spec", lambda _name: None)
+
+    install_utils.check_and_install_dependencies(None, None)
+
+    with pytest.raises(ModuleNotFoundError, match="requires pip"):
+        install_utils.check_and_install_dependencies("scikit-learn", None)
+
+
+def test_install_packages_rejects_invalid_requirement():
+    """Reject malformed requirement declarations."""
+    with pytest.raises(ValueError, match="Invalid package requirement"):
+        install_utils._normalise_dependencies("bad;name")  # noqa: SLF001
 
 
 def test_install_packages_is_package_installed(monkeypatch: pytest.MonkeyPatch):

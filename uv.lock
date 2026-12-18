@@ -4258,6 +4258,7 @@ dependencies = [
     { name = "matplotlib", version = "3.11.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "opencv-python" },
     { name = "openpyxl" },
+    { name = "packaging" },
     { name = "pandas", version = "2.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "pandas", version = "3.1.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "pillow", version = "12.3.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -4281,6 +4282,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+custom = [
+    { name = "pip" },
+]
 dev = [
     { name = "build" },
     { name = "bump-my-version" },
@@ -4382,9 +4386,11 @@ requires-dist = [
     { name = "numpydoc", marker = "extra == 'docs'" },
     { name = "opencv-python", specifier = ">=4.11" },
     { name = "openpyxl", specifier = ">=3.1" },
+    { name = "packaging", specifier = ">=24.2" },
     { name = "pandas", specifier = ">=2.2.2" },
     { name = "pickleshare", marker = "extra == 'docs'" },
     { name = "pillow", specifier = ">=10.4.3" },
+    { name = "pip", marker = "extra == 'custom'" },
     { name = "pip", marker = "extra == 'notebooks'" },
     { name = "pip", marker = "extra == 'test'" },
     { name = "plotly", marker = "extra == 'dev'" },
@@ -4420,7 +4426,7 @@ requires-dist = [
     { name = "wheel", marker = "extra == 'publishing'" },
     { name = "xarray", specifier = ">=2024.12.0" },
 ]
-provides-extras = ["dev", "docs", "publishing", "test", "notebooks", "gui"]
+provides-extras = ["dev", "docs", "publishing", "test", "custom", "notebooks", "gui"]
 
 [package.metadata.requires-dev]
 lint = [{ name = "ruff", specifier = "==0.17.8" }]

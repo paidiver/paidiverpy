@@ -92,6 +92,26 @@ Enable git pre-commit hook for automatic linting:
 git config --local core.hooksPath .githooks
 ```
 
+### Dashboard HTML and JavaScript
+
+The lint CI checks HTML and JavaScript formatting with Prettier. Its scripts
+cover the dashboard and shared utility static files under
+`src/paidiverpy/dashboard/static/` and `src/paidiverpy/utils/static/`.
+
+After editing those files, install the pinned Node.js dependencies and format
+the files:
+
+```bash
+npm ci
+npm run format:frontend
+```
+
+Check formatting locally with the same command CI uses:
+
+```bash
+npm run check:frontend
+```
+
 ---
 
 ## Documentation

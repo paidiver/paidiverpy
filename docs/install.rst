@@ -46,6 +46,11 @@ Install optional dependencies from the lockfile as needed. For example:
 
   uv sync --locked --extra notebooks
   uv sync --locked --extra gui
+  uv sync --locked --extra custom
+
+The ``custom`` extra provides ``pip`` for custom algorithms that declare
+dependencies to be installed automatically. For details and pre-install
+options, see :ref:`guide_custom_algorithms`.
 
 - **Use the Docker image**:
 

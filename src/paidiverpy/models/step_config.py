@@ -157,9 +157,9 @@ class CustomConfig(BaseModel):
         "image",
         description=("If the images are processed individually (image option) or as a dataset (dataset option)"),
     )
-    dependencies: str | None = Field(
+    dependencies: str | list[str] | None = Field(
         None,
-        description=("Dependencies for the custom step. It should be a string with each dependency separated by commas."),
+        description=("PEP 508 requirements for the custom step. A comma-separated string is supported for compatibility."),
     )
     dependencies_path: str | None = Field(None, description="Path to the requirements file for the custom step")
     params: CustomParams | None = Field(default=None, description="Custom parameters")

@@ -712,7 +712,8 @@ async function saveSelectedStep() {
       const result = await api("/api/exports/" + started.export_id);
       for (const message of (result.messages || []).slice(messageCursor)) {
         if (message.event === "run_event") handleRunEvent(message);
-        else if (message.event === "log") appendLog(message.message, message.level === "error" ? "log-error" : "");
+        else if (message.event === "log")
+          appendLog(message.message, message.level === "error" ? "log-error" : "");
       }
       messageCursor = (result.messages || []).length;
       if (result.status === "complete") {

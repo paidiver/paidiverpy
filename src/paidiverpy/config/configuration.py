@@ -22,7 +22,6 @@ from paidiverpy.models.step_config import StepConfigUnion
 from paidiverpy.utils import formating_html
 from paidiverpy.utils.docker import is_running_in_docker
 from paidiverpy.utils.exceptions import raise_value_error
-from paidiverpy.utils.install_packages import check_and_install_dependencies
 from paidiverpy.utils.object_store import get_file_from_bucket
 from paidiverpy.utils.object_store import path_is_remote
 
@@ -153,8 +152,6 @@ class Configuration:
         if config_data.get("steps"):
             for step_order, step in enumerate(config_data["steps"]):
                 for step_name, step_config in step.items():
-                    if step_name == "custom":
-                        check_and_install_dependencies(step_config.get("dependencies"), step_config.get("dependencies_path"))
                     name = step_config.get("name")
                     if not name:
                         step_config["name"] = f"{step_name}_{step_order + 1}"
