@@ -3,6 +3,7 @@
 import gc
 import logging
 from collections.abc import Callable
+from contextlib import nullcontext
 from importlib.resources import files
 from pathlib import Path
 from time import perf_counter
@@ -276,7 +277,8 @@ class Pipeline(Paidiverpy):
                 dataset = self.client.gather(future)
                 self.images.set_images(dataset)
             else:
-                with dask.config.set(scheduler="threads", num_workers=self.n_jobs), ProgressBar():
+                progress = ProgressBar() if self.event_callback is None and self._progress_observer is None else nullcontext()
+                with dask.config.set(scheduler="threads", num_workers=self.n_jobs), progress:
                     self.images.set_images(dask.compute(self.images.images))
         if isinstance(self.images.images, tuple):
             self.images.set_images(self.images.images[0])

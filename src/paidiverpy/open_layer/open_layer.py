@@ -4,6 +4,7 @@ import gc
 import logging
 import uuid
 from collections.abc import Callable
+from contextlib import nullcontext
 from pathlib import Path
 from time import perf_counter
 from typing import Any
@@ -189,7 +190,8 @@ class OpenLayer(Paidiverpy):
             if self.client is not None:
                 results = self.client.gather(self.client.compute(delayed_list))
             else:
-                with dask.config.set(scheduler="threads", num_workers=self.n_jobs), ProgressBar():
+                progress = ProgressBar() if self.progress_callback is None else nullcontext()
+                with dask.config.set(scheduler="threads", num_workers=self.n_jobs), progress:
                     results = list(compute(*delayed_list))
             for result in results:
                 images_info["image"].append(result[0])

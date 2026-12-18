@@ -4,6 +4,7 @@ import gc
 import io
 import logging
 from collections.abc import Callable
+from contextlib import nullcontext
 from pathlib import Path
 from threading import Lock
 from time import perf_counter
@@ -271,11 +272,11 @@ class ImagesLayer:
                         self.progress_callback = previous_callback
                 else:
                     futures = client.compute(tasks)
-                    with ProgressBar():
+                    with ProgressBar() if callback is None else nullcontext():
                         client.gather(futures)
             else:
                 logger.info("Saving images using Threads")
-                with dask.config.set(scheduler="threads", num_workers=n_jobs), ProgressBar():
+                with dask.config.set(scheduler="threads", num_workers=n_jobs), ProgressBar() if callback is None else nullcontext():
                     tasks.compute()
 
     def process_and_upload(
