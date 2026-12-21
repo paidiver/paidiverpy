@@ -3,13 +3,20 @@
 import gc
 import logging
 from collections.abc import Callable
-from contextlib import nullcontext
 from importlib.resources import files
+from operator import index as integer_index
 from pathlib import Path
 from time import perf_counter
 from typing import Any
 import dask
+
+try:
+    import psutil
+except ImportError:  # pragma: no cover - optional outside GUI installations
+    psutil = None
 from dask.diagnostics import ProgressBar
+from dask.distributed import as_completed
+from distributed.client import futures_of
 from jsonschema import ValidationError
 from paidiverpy import Paidiverpy
 from paidiverpy.config.config_params import ConfigParams
@@ -21,6 +28,7 @@ from paidiverpy.pipeline.events import RunEvent
 from paidiverpy.pipeline.pipeline_params import STEPS_CLASS_TYPES
 from paidiverpy.pipeline.progress import ProgressObserver
 from paidiverpy.utils import formating_html
+from paidiverpy.utils.dask_progress import DaskProgressCallback
 from paidiverpy.utils.docker import is_running_in_docker
 from paidiverpy.utils.exceptions import raise_value_error
 from paidiverpy.utils.install_packages import _normalise_dependencies
@@ -30,6 +38,11 @@ from paidiverpy.utils.parallellisation import parse_parallellisation_params
 
 STEP_WITHOUT_PARAMS = 2
 STEP_WITH_PARAMS = 3
+ETA_MIN_COMPLETED_TASKS = 5
+PERSIST_PEAK_MEMORY_FACTOR = 2.5
+PERSIST_HEADROOM_FRACTION = 0.5
+PERSIST_MAX_WORKER_RSS_FRACTION = 0.6
+PERSIST_MAX_DRIVER_MEMORY_FRACTION = 0.5
 
 
 class Pipeline(Paidiverpy):
@@ -159,6 +172,7 @@ class Pipeline(Paidiverpy):
     ) -> None:
         """Save images and emit progress for completed image writes."""
         previous_callback = self.images.progress_callback
+        resolved_output_path = output_path or self.config.general.output_path
         save_started = perf_counter()
         self._emit_event(RunEvent(type="save_started", phase="image_saving"))
         try:
@@ -181,6 +195,7 @@ class Pipeline(Paidiverpy):
                     type="save_completed",
                     phase="image_saving",
                     duration_seconds=perf_counter() - save_started,
+                    message=f"Saved to {resolved_output_path}",
                 )
             )
         finally:
@@ -197,8 +212,15 @@ class Pipeline(Paidiverpy):
             step_name, step_class, step_params = self._get_steps_params(step)
             step_started = perf_counter()
             step_type = self._get_step_name(step_class)
-            self._emit_event(RunEvent(type="step_started", step_index=index, step_name=step_name, step_type=step_type))
-            self.logger.info(
+            self._emit_event(
+                RunEvent(
+                    type="step_started",
+                    step_index=index,
+                    step_name=step_name,
+                    step_type=step_type,
+                )
+            )
+            self.logger.debug(
                 "Running step %s: %s - %s",
                 index,
                 step_name,
@@ -247,7 +269,7 @@ class Pipeline(Paidiverpy):
                 self.images = step_instance.images
                 self.metadata = step_instance.metadata
                 self.runned_steps = index
-            self.logger.info("Step %s completed", index)
+            self.logger.debug("Step %s completed", index)
             self._emit_event(
                 RunEvent(
                     type="step_completed",
@@ -353,19 +375,107 @@ class Pipeline(Paidiverpy):
             )
         )
 
+    def _emit_image_computation_progress(self, completed: int, total: int, elapsed_seconds: float) -> None:
+        """Create a task-level computation progress event."""
+        remaining = None
+        if completed >= ETA_MIN_COMPLETED_TASKS and completed < total and elapsed_seconds > 0:
+            remaining = (total - completed) * elapsed_seconds / completed
+        self._emit_event(
+            RunEvent(
+                type="progress",
+                phase="image_computation",
+                completed=completed,
+                total=total,
+                unit="tasks",
+                elapsed_seconds=elapsed_seconds,
+                estimated_remaining_seconds=remaining,
+            )
+        )
+
     def _compute_images(self) -> None:
         """Materialize any dask-backed images after the step pipeline finishes."""
         if self.use_dask:
             if self.client is not None:
-                future = self.client.compute(self.images.images)
-                dataset = self.client.gather(future)
+                if self._can_safely_persist(self.images.images):
+                    dataset = self._compute_distributed_with_progress(self.images.images)
+                else:
+                    self.logger.info("Using memory-safe distributed computation without task-level progress")
+                    dataset = self.client.gather(self.client.compute(self.images.images))
                 self.images.set_images(dataset)
             else:
-                progress = ProgressBar() if self.event_callback is None and self._progress_observer is None else nullcontext()
+                if self.event_callback is not None or self._progress_observer is not None:
+                    progress = DaskProgressCallback(self._emit_image_computation_progress)
+                else:
+                    progress = ProgressBar()
                 with dask.config.set(scheduler="threads", num_workers=self.n_jobs), progress:
                     self.images.set_images(dask.compute(self.images.images))
         if isinstance(self.images.images, tuple):
             self.images.set_images(self.images.images[0])
+
+    def _compute_distributed_with_progress(self, collection: object) -> object:
+        """Persist a collection temporarily and report completed distributed chunks."""
+        persisted = None
+        try:
+            started = perf_counter()
+            persisted = self.client.persist(collection)
+            futures = futures_of(persisted)
+            total = len(futures)
+            self._emit_image_computation_progress(0, total, 0.0)
+            interval = max(1, (total + 99) // 100)
+            for completed, _future in enumerate(as_completed(futures), start=1):
+                if completed == 1 or completed % interval == 0 or completed == total:
+                    self._emit_image_computation_progress(completed, total, perf_counter() - started)
+            return self.client.gather(self.client.compute(persisted))
+        finally:
+            if persisted is not None:
+                self.client.cancel(persisted)
+
+    def _can_safely_persist(self, collection: object) -> bool:
+        """Return whether worker and driver memory have conservative persistence headroom."""
+        if self.event_callback is None and self._progress_observer is None:
+            return False
+        output_bytes = self._estimate_collection_bytes(collection)
+        if output_bytes is None or psutil is None:
+            return False
+        try:
+            workers = list(self.client.scheduler_info()["workers"].values())
+            driver_available = psutil.virtual_memory().available
+        except (KeyError, TypeError, OSError):
+            return False
+        if not workers:
+            return False
+
+        total_headroom = 0
+        for worker in workers:
+            memory_limit = int(worker.get("memory_limit", 0))
+            rss = int(worker.get("metrics", {}).get("memory", 0))
+            if memory_limit <= 0 or rss >= memory_limit * PERSIST_MAX_WORKER_RSS_FRACTION:
+                return False
+            total_headroom += max(0, memory_limit - rss)
+
+        estimated_peak = output_bytes * PERSIST_PEAK_MEMORY_FACTOR
+        return (
+            estimated_peak <= total_headroom * PERSIST_HEADROOM_FRACTION
+            and output_bytes <= driver_available * PERSIST_MAX_DRIVER_MEMORY_FRACTION
+        )
+
+    @staticmethod
+    def _estimate_collection_bytes(collection: object) -> int | None:
+        """Estimate the materialized uncompressed size of a Dask or Xarray collection."""
+        nbytes = getattr(collection, "nbytes", None)
+        try:
+            estimated_bytes = integer_index(nbytes)
+        except TypeError:
+            estimated_bytes = None
+        if estimated_bytes is not None and estimated_bytes >= 0:
+            return estimated_bytes
+        data_vars = getattr(collection, "data_vars", None)
+        if data_vars is None:
+            return None
+        try:
+            return sum(int(variable.size) * int(variable.dtype.itemsize) for variable in data_vars.values())
+        except (AttributeError, TypeError, ValueError):
+            return None
 
     def process_custom_algorithm(self, step_params: dict[str, Any], config_index: int) -> CustomLayer:
         """Process a custom algorithm.

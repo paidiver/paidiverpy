@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import xarray as xr
+from dask import delayed
 from paidiverpy import Paidiverpy
 from paidiverpy.dashboard.runner import emit
 from paidiverpy.images_layer import ImagesLayer
@@ -107,6 +108,7 @@ def test_progress_observer_updates_and_closes_bar(monkeypatch: pytest.MonkeyPatc
             self.closed = True
 
     bars: list[FakeBar] = []
+    messages: list[str] = []
 
     def create_bar(
         *,
@@ -121,17 +123,32 @@ def test_progress_observer_updates_and_closes_bar(monkeypatch: pytest.MonkeyPatc
         bars.append(bar)
         return bar
 
+    create_bar.write = messages.append
     monkeypatch.setattr("paidiverpy.pipeline.progress.tqdm", create_bar)
     observer = ProgressObserver()
     observer(RunEvent(type="save_started", phase="image_saving"))
     observer(RunEvent(type="progress", phase="image_saving", completed=0, total=3, unit="images"))
     observer(RunEvent(type="progress", phase="image_saving", completed=2, total=3, unit="images"))
     observer(RunEvent(type="progress", phase="image_saving", completed=3, total=3, unit="images"))
+    observer(RunEvent(type="save_completed", phase="image_saving", duration_seconds=1.25))
 
     assert len(bars) == 1
     assert bars[0].desc == "Saving images"
     assert bars[0].updates == [2, 1]
     assert bars[0].closed
+    assert messages == ["Completed saving images in 1.2s"]
+
+
+def test_progress_observer_keeps_step_feedback_visible(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Step start and completion remain visible after transient bars close."""
+    messages: list[str] = []
+    monkeypatch.setattr("paidiverpy.pipeline.progress.tqdm.write", messages.append)
+    observer = ProgressObserver()
+
+    observer(RunEvent(type="step_started", step_index=1, step_name="resize"))
+    observer(RunEvent(type="step_completed", step_index=1, step_name="resize", duration_seconds=1.25))
+
+    assert messages == ["Running step 2: resize", "Completed step: resize in 1.2s"]
 
 
 @pytest.mark.parametrize(
@@ -163,6 +180,7 @@ def test_progress_observer_closes_on_phase_failure(
         bars.append(bar)
         return bar
 
+    create_bar.write = lambda _message: None
     monkeypatch.setattr("paidiverpy.pipeline.progress.tqdm", create_bar)
     observer = ProgressObserver()
     start_type = {
@@ -188,6 +206,8 @@ def test_pipeline_save_images_emits_lifecycle_events_and_restores_callback(
     pipeline.event_callback = events.append
     pipeline._progress_observer = None  # noqa: SLF001
     pipeline.images = Mock()
+    pipeline.config = Mock()
+    pipeline.config.general.output_path = "output"
     original_callback = object()
     pipeline.images.progress_callback = original_callback
 
@@ -209,6 +229,8 @@ def test_pipeline_save_images_emits_lifecycle_events_and_restores_callback(
     assert all(event.phase == "image_saving" for event in events)
     if fail:
         assert events[-1].message == "disk full"
+    else:
+        assert events[-1].message == "Saved to output"
     assert pipeline.images.progress_callback is original_callback
 
 
@@ -349,6 +371,150 @@ def test_pipeline_compute_with_progress_preserves_image_values(monkeypatch: pyte
     with_progress = materialize(ignore_event)
 
     np.testing.assert_array_equal(with_progress, without_progress)
+
+
+def test_local_dask_compute_emits_monotonic_task_progress() -> None:
+    """Local Dask computation reports real task completion through the event contract."""
+    pipeline = Pipeline.__new__(Pipeline)
+    pipeline.use_dask = True
+    pipeline.client = None
+    pipeline.n_jobs = 2
+    events: list[RunEvent] = []
+    pipeline.event_callback = events.append
+    pipeline._progress_observer = None  # noqa: SLF001
+    pipeline.images = Mock()
+    pipeline.images.images = da.arange(20, chunks=2)
+    pipeline.images.set_images.side_effect = lambda result: setattr(pipeline.images, "images", result[0])
+
+    pipeline._compute_images()  # noqa: SLF001
+
+    progress = [event for event in events if event.type == "progress"]
+    counts = [event.completed for event in progress]
+    assert counts == sorted(counts)
+    assert counts[0] == 0
+    assert counts[-1] == progress[-1].total
+    assert all(event.phase == "image_computation" and event.unit == "tasks" for event in progress)
+
+
+def test_distributed_dask_compute_and_loading_emit_progress(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Distributed futures report computation and image-loading completion."""
+    futures = [Mock(key=f"chunk-{index}") for index in range(3)]
+    client = Mock()
+    persisted = object()
+    materialized = object()
+    client.persist.return_value = persisted
+    client.compute.return_value = Mock()
+    client.gather.return_value = materialized
+    monkeypatch.setattr("paidiverpy.pipeline.pipeline.futures_of", lambda _persisted: futures)
+    monkeypatch.setattr("paidiverpy.pipeline.pipeline.as_completed", lambda _futures: iter(futures))
+
+    pipeline = Pipeline.__new__(Pipeline)
+    pipeline.use_dask = True
+    pipeline.client = client
+    events: list[RunEvent] = []
+    pipeline.event_callback = events.append
+    pipeline._progress_observer = None  # noqa: SLF001
+    pipeline.images = Mock()
+    pipeline.images.images = object()
+    pipeline._can_safely_persist = lambda _collection: True  # noqa: SLF001
+
+    pipeline._compute_images()  # noqa: SLF001
+
+    compute_progress = [event for event in events if event.phase == "image_computation"]
+    assert [event.completed for event in compute_progress] == [0, 1, 2, 3]
+    assert pipeline.images.set_images.call_args.args == (materialized,)
+    client.cancel.assert_called_once_with(persisted)
+
+    layer = OpenLayer.__new__(OpenLayer)
+    layer.client = client
+    loading: list[tuple[int, int]] = []
+    layer.progress_callback = lambda completed, total, _elapsed: loading.append((completed, total))
+    client.compute.return_value = futures
+
+    def completed_with_results(_futures: object, *, with_results: bool) -> object:
+        assert with_results
+        return iter(zip(futures, [0, 1, 2], strict=True))
+
+    monkeypatch.setattr(
+        "paidiverpy.open_layer.open_layer.as_completed",
+        completed_with_results,
+    )
+    results = layer._compute_delayed_images([delayed(lambda value: value)(value) for value in range(3)])  # noqa: SLF001
+
+    assert results == [0, 1, 2]
+    assert loading == [(0, 3), (1, 3), (2, 3), (3, 3)]
+
+
+def test_distributed_compute_falls_back_when_persist_is_unsafe() -> None:
+    """Unsafe persistence estimates retain the original memory-safe compute path."""
+    client = Mock()
+    future = Mock()
+    materialized = object()
+    client.compute.return_value = future
+    client.gather.return_value = materialized
+    pipeline = Pipeline.__new__(Pipeline)
+    pipeline.use_dask = True
+    pipeline.client = client
+    pipeline.event_callback = Mock()
+    pipeline._progress_observer = None  # noqa: SLF001
+    pipeline.logger = Mock()
+    pipeline.images = Mock()
+    collection = object()
+    pipeline.images.images = collection
+    pipeline._can_safely_persist = lambda _collection: False  # noqa: SLF001
+
+    pipeline._compute_images()  # noqa: SLF001
+
+    client.persist.assert_not_called()
+    client.compute.assert_called_once_with(collection)
+    client.gather.assert_called_once_with(future)
+    pipeline.images.set_images.assert_called_once_with(materialized)
+
+
+def test_distributed_persist_is_released_after_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Temporary persisted chunks are cancelled when final materialization fails."""
+    persisted = object()
+    future = Mock()
+    client = Mock()
+    client.persist.return_value = persisted
+    client.compute.return_value = future
+    client.gather.side_effect = RuntimeError("worker failed")
+    monkeypatch.setattr("paidiverpy.pipeline.pipeline.futures_of", lambda _persisted: [])
+    monkeypatch.setattr("paidiverpy.pipeline.pipeline.as_completed", lambda _futures: iter(()))
+    pipeline = Pipeline.__new__(Pipeline)
+    pipeline.client = client
+    pipeline.event_callback = Mock()
+    pipeline._progress_observer = None  # noqa: SLF001
+
+    with pytest.raises(RuntimeError, match="worker failed"):
+        pipeline._compute_distributed_with_progress(object())  # noqa: SLF001
+
+    client.cancel.assert_called_once_with(persisted)
+
+
+def test_persist_safety_uses_worker_and_driver_headroom(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Automatic persistence requires conservative worker and driver memory headroom."""
+    gib = 1024**3
+    client = Mock()
+    client.scheduler_info.return_value = {
+        "workers": {
+            "worker": {
+                "memory_limit": 2 * gib,
+                "metrics": {"memory": gib // 2},
+            }
+        }
+    }
+    pipeline = Pipeline.__new__(Pipeline)
+    pipeline.client = client
+    pipeline.event_callback = Mock()
+    pipeline._progress_observer = None  # noqa: SLF001
+    collection = Mock(nbytes=100 * 1024**2)
+    monkeypatch.setattr("paidiverpy.pipeline.pipeline.psutil.virtual_memory", lambda: Mock(available=4 * gib))
+
+    assert pipeline._can_safely_persist(collection)  # noqa: SLF001
+
+    client.scheduler_info.return_value["workers"]["worker"]["metrics"]["memory"] = int(1.3 * gib)
+    assert not pipeline._can_safely_persist(collection)  # noqa: SLF001
 
 
 def test_dashboard_runner_forwards_phase_events_as_json_lines(capsys: pytest.CaptureFixture[str]) -> None:

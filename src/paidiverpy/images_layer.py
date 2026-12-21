@@ -257,7 +257,7 @@ class ImagesLayer:
 
         if use_dask:
             if client:
-                logger.info("Saving images using Dask")
+                logger.debug("Saving images using Dask")
                 if callback is not None and isinstance(tasks.data, da.core.Array):
                     delayed_chunks = tasks.data.to_delayed().ravel().tolist()
                     previous_callback = self.progress_callback
@@ -275,7 +275,7 @@ class ImagesLayer:
                     with ProgressBar() if callback is None else nullcontext():
                         client.gather(futures)
             else:
-                logger.info("Saving images using Threads")
+                logger.debug("Saving images using Threads")
                 with dask.config.set(scheduler="threads", num_workers=n_jobs), ProgressBar() if callback is None else nullcontext():
                     tasks.compute()
 

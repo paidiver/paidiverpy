@@ -36,6 +36,15 @@ class ProgressObserver:
         with self._lock:
             if event.type == "progress" and event.phase is not None and event.completed is not None:
                 self._update_progress(event)
+            elif event.type == "step_started":
+                position = f" {event.step_index + 1}" if event.step_index is not None else ""
+                tqdm.write(f"Running step{position}: {event.step_name or event.step_type or 'unknown'}")
+            elif event.type == "step_completed":
+                duration = f" in {event.duration_seconds:.1f}s" if event.duration_seconds is not None else ""
+                tqdm.write(f"Completed step: {event.step_name or event.step_type or 'unknown'}{duration}")
+            elif event.type == "step_failed":
+                detail = f": {event.message}" if event.message else ""
+                tqdm.write(f"Failed step: {event.step_name or event.step_type or 'unknown'}{detail}")
             elif event.type in {"compute_started", "image_loading_started", "save_started"}:
                 phase_defaults: dict[str, ProgressPhase] = {
                     "compute_started": "image_computation",
@@ -55,6 +64,23 @@ class ProgressObserver:
                 "pipeline_failed",
             }:
                 self._close()
+                if event.type in {"compute_completed", "image_loading_completed", "save_completed"}:
+                    phase = {
+                        "compute_completed": "image_computation",
+                        "image_loading_completed": "image_loading",
+                        "save_completed": "image_saving",
+                    }[event.type]
+                    duration = f" in {event.duration_seconds:.1f}s" if event.duration_seconds is not None else ""
+                    detail = f" · {event.message}" if event.message else ""
+                    tqdm.write(f"Completed {_PHASE_LABELS[phase].lower()}{duration}{detail}")
+                elif event.type in {"compute_failed", "image_loading_failed", "save_failed"}:
+                    phase = {
+                        "compute_failed": "image_computation",
+                        "image_loading_failed": "image_loading",
+                        "save_failed": "image_saving",
+                    }[event.type]
+                    detail = f": {event.message}" if event.message else ""
+                    tqdm.write(f"Failed {_PHASE_LABELS[phase].lower()}{detail}")
 
     def close(self) -> None:
         """Close the current progress display, if one is active."""
@@ -99,9 +125,9 @@ class ProgressObserver:
         self._close()
         description = _PHASE_LABELS.get(phase, phase.replace("_", " ").capitalize())
         if total is None:
-            self._bar = tqdm(total=None, desc=description, bar_format="{desc}: {elapsed}", leave=False)
+            self._bar = tqdm(total=None, desc=description, bar_format="{desc}: {elapsed}", leave=True)
         else:
-            self._bar = tqdm(total=total, desc=description, unit=unit or "", leave=False)
+            self._bar = tqdm(total=total, desc=description, unit=unit or "", leave=True)
         self._phase = phase
         self._total = total
         self._completed = 0
