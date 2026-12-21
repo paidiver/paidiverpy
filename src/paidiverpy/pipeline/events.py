@@ -14,6 +14,7 @@ ProgressPhase = Literal[
     "image_computation",
     "image_saving",
     "preview_generation",
+    "parameter_comparison",
 ]
 
 _LIFECYCLE_PHASES = {
@@ -26,6 +27,9 @@ _LIFECYCLE_PHASES = {
     "save_started": "image_saving",
     "save_completed": "image_saving",
     "save_failed": "image_saving",
+    "comparison_started": "parameter_comparison",
+    "comparison_completed": "parameter_comparison",
+    "comparison_failed": "parameter_comparison",
 }
 
 
@@ -65,10 +69,10 @@ class RunEvent:
             if self.phase is not None and self.phase != expected_phase:
                 msg = f"Event type '{self.type}' requires phase='{expected_phase}'"
                 raise ValueError(msg)
-            if (self.type.startswith("image_loading_") or self.type == "save_failed") and self.phase is None:
+            if (self.type.startswith("image_loading_") or self.type in {"save_failed", "comparison_failed"}) and self.phase is None:
                 msg = f"Event type '{self.type}' requires phase='{expected_phase}'"
                 raise ValueError(msg)
-            if self.type in {"image_loading_failed", "save_failed"} and not self.message:
+            if self.type.endswith("_failed") and not self.message:
                 msg = f"Event type '{self.type}' requires an error message"
                 raise ValueError(msg)
             progress_values = (

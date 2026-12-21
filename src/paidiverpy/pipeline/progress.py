@@ -14,6 +14,7 @@ _PHASE_LABELS = {
     "image_loading": "Loading images",
     "image_saving": "Saving images",
     "image_computation": "Computing images",
+    "parameter_comparison": "Comparing parameters",
 }
 
 
@@ -45,11 +46,12 @@ class ProgressObserver:
             elif event.type == "step_failed":
                 detail = f": {event.message}" if event.message else ""
                 tqdm.write(f"Failed step: {event.step_name or event.step_type or 'unknown'}{detail}")
-            elif event.type in {"compute_started", "image_loading_started", "save_started"}:
+            elif event.type in {"compute_started", "image_loading_started", "save_started", "comparison_started"}:
                 phase_defaults: dict[str, ProgressPhase] = {
                     "compute_started": "image_computation",
                     "image_loading_started": "image_loading",
                     "save_started": "image_saving",
+                    "comparison_started": "parameter_comparison",
                 }
                 phase = event.phase or phase_defaults[event.type]
                 self._start(phase, total=None, unit=None)
@@ -62,22 +64,26 @@ class ProgressObserver:
                 "save_failed",
                 "pipeline_completed",
                 "pipeline_failed",
+                "comparison_completed",
+                "comparison_failed",
             }:
                 self._close()
-                if event.type in {"compute_completed", "image_loading_completed", "save_completed"}:
+                if event.type in {"compute_completed", "image_loading_completed", "save_completed", "comparison_completed"}:
                     phase = {
                         "compute_completed": "image_computation",
                         "image_loading_completed": "image_loading",
                         "save_completed": "image_saving",
+                        "comparison_completed": "parameter_comparison",
                     }[event.type]
                     duration = f" in {event.duration_seconds:.1f}s" if event.duration_seconds is not None else ""
                     detail = f" · {event.message}" if event.message else ""
                     tqdm.write(f"Completed {_PHASE_LABELS[phase].lower()}{duration}{detail}")
-                elif event.type in {"compute_failed", "image_loading_failed", "save_failed"}:
+                elif event.type in {"compute_failed", "image_loading_failed", "save_failed", "comparison_failed"}:
                     phase = {
                         "compute_failed": "image_computation",
                         "image_loading_failed": "image_loading",
                         "save_failed": "image_saving",
+                        "comparison_failed": "parameter_comparison",
                     }[event.type]
                     detail = f": {event.message}" if event.message else ""
                     tqdm.write(f"Failed {_PHASE_LABELS[phase].lower()}{detail}")

@@ -85,6 +85,9 @@ def test_phase_lifecycle_event_validates_phase_and_failure_message() -> None:
     with pytest.raises(ValueError, match="requires an error message"):
         RunEvent(type="save_failed", phase="image_saving")
 
+    with pytest.raises(ValueError, match="requires an error message"):
+        RunEvent(type="comparison_failed", phase="parameter_comparison")
+
 
 def test_progress_observer_updates_and_closes_bar(monkeypatch: pytest.MonkeyPatch) -> None:
     """Terminal and notebook observers advance from event counts."""

@@ -1,7 +1,10 @@
 """Tests for parameter-grid comparison core behavior."""
 
 import copy
+from pathlib import Path
 import pytest
+from IPython.display import HTML
+from PIL import Image
 from pydantic import ValidationError
 from paidiverpy.config.configuration import Configuration
 from paidiverpy.models.parameter_comparison import ComparisonImageSelection
@@ -12,6 +15,9 @@ from paidiverpy.pipeline import Pipeline
 
 CONFIG_PATH = "tests/config_files/config_parameter_comparison.yml"
 EXPECTED_COMBINATIONS = 4
+SELECTED_SIGMA = 1.5
+EXPECTED_ALL_EXPORTS = 4
+EXPECTED_SELECTED_EXPORTS = 2
 
 
 def test_parameter_grid_is_deterministic_and_indexable() -> None:
@@ -118,3 +124,103 @@ def test_compare_parameters_validates_images_and_parameter_values() -> None:
     )
     with pytest.raises(ValueError, match="Unknown parameters"):
         pipeline.compare_parameters(invalid_parameter)
+
+
+def test_comparison_progress_selection_display_and_explicit_apply() -> None:
+    """Expose interaction helpers while mutating the pipeline only on apply."""
+    events = []
+    pipeline = Pipeline(config_file_path=CONFIG_PATH, event_callback=events.append)
+    comparison = pipeline.compare_parameters("processing_comparison")
+
+    event_types = [event.type for event in events]
+    assert event_types[0] == "comparison_started"
+    assert event_types[-1] == "comparison_completed"
+    progress = [event for event in events if event.type == "progress" and event.phase == "parameter_comparison"]
+    assert [event.completed for event in progress] == list(range(5))
+    assert all(event.total == EXPECTED_COMBINATIONS for event in progress)
+
+    assert isinstance(comparison.display(), HTML)
+    comparison_html = comparison._repr_html_()
+    assert "Original input" in comparison_html
+    assert "Combination 0" in comparison_html
+    assert "ppy-images-step-header" in comparison_html
+    assert "ppy-images-img" in comparison_html
+    assert "raise_error" not in comparison_html
+
+    comparison.select("blur", 1).select("sharpen", 0)
+    assert comparison.selected_params_["blur"]["sigma"] == SELECTED_SIGMA
+    assert comparison.get_parameters("sharpen")["alpha"] == 1.0
+    assert "Selected" in comparison._repr_html_()
+
+    pipeline.run()
+    comparison.apply()
+
+    assert pipeline.steps[1][2]["params"]["sigma"] == SELECTED_SIGMA
+    assert pipeline.steps[2][2]["params"]["alpha"] == 1.0
+    assert pipeline.config.steps[0].params.sigma == SELECTED_SIGMA
+    assert pipeline.config.steps[1].params.alpha == 1.0
+    assert pipeline.images.steps == ["raw"]
+    assert pipeline.runned_steps == 0
+
+
+def test_comparison_selection_and_apply_validation() -> None:
+    """Reject missing selections, invalid combinations, and changed pipelines."""
+    pipeline = Pipeline(config_file_path=CONFIG_PATH)
+    comparison = pipeline.compare_parameters("processing_comparison")
+
+    with pytest.raises(ValueError, match="Select at least one"):
+        comparison.apply()
+    with pytest.raises(ValueError, match="does not exist"):
+        comparison.select("blur", 99)
+    with pytest.raises(ValueError, match="not part"):
+        comparison.select("missing", 0)
+
+    comparison.select("blur", 0)
+    pipeline.steps[1][2]["mode"] = "sharpen"
+    with pytest.raises(ValueError, match="structure or step modes changed"):
+        comparison.apply()
+
+
+def test_comparison_exports_all_or_selected_full_resolution_images(tmp_path: Path) -> None:
+    """Delegate comparison exports to ImagesLayer without returning a value."""
+    events = []
+    pipeline = Pipeline(config_file_path=CONFIG_PATH, event_callback=events.append)
+    comparison = pipeline.compare_parameters("processing_comparison")
+
+    all_output = tmp_path / "all"
+    assert comparison.export_images(output_path=all_output) is None
+    all_files = sorted(all_output.rglob("*.png"))
+    assert len(all_files) == EXPECTED_ALL_EXPORTS
+    assert {path.parent.name for path in all_files} == {"combination_000", "combination_001"}
+    assert {path.parent.parent.name for path in all_files} == {"1-blur", "2-sharpen"}
+    with Image.open(all_files[0]) as image:
+        assert image.size == (
+            int(comparison.steps[0].combinations[0].images.original_width.item()),
+            int(comparison.steps[0].combinations[0].images.original_height.item()),
+        )
+
+    comparison.select("blur", 1).select("sharpen", 0)
+    selected_output = tmp_path / "selected"
+    comparison.export_images(output_path=selected_output, combinations="selected", image_format="png")
+    selected_files = sorted(selected_output.rglob("*.png"))
+    assert len(selected_files) == EXPECTED_SELECTED_EXPORTS
+    assert {path.parent.name for path in selected_files} == {"combination_000", "combination_001"}
+
+    saving_events = [event for event in events if event.phase == "image_saving"]
+    assert [event.type for event in saving_events if event.type != "progress"] == [
+        "save_started",
+        "save_completed",
+        "save_started",
+        "save_completed",
+    ]
+    assert [event.completed for event in saving_events if event.type == "progress"][-1] == EXPECTED_SELECTED_EXPORTS
+
+
+def test_comparison_export_validates_selection_mode(tmp_path: Path) -> None:
+    """Reject unsupported export modes and selected export without choices."""
+    comparison = Pipeline(config_file_path=CONFIG_PATH).compare_parameters("processing_comparison")
+
+    with pytest.raises(ValueError, match="either 'all' or 'selected'"):
+        comparison.export_images(output_path=tmp_path, combinations="invalid")
+    with pytest.raises(ValueError, match="Select at least one"):
+        comparison.export_images(output_path=tmp_path, combinations="selected")
