@@ -1,0 +1,32 @@
+general:
+  sample_data: "plankton_csv"
+  output_path: "./output"
+  n_jobs: 1
+  image_open_args: "BMP"
+
+steps:
+  - colour:
+      name: "blur"
+      mode: "gaussian_blur"
+      params:
+        sigma: 1.0
+  - colour:
+      name: "sharpen"
+      mode: "sharpen"
+      params:
+        alpha: 1.5
+        beta: -0.5
+
+parameter_comparisons:
+  - name: "processing_comparison"
+    strategy: "independent"
+    images:
+      first: 1
+    steps:
+      - step: "blur"
+        param_grid:
+          sigma: [0.5, 1.5]
+      - step: "sharpen"
+        param_grid:
+          alpha: [1.0, 2.0]
+          beta: [-0.5]

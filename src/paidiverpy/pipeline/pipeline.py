@@ -7,6 +7,7 @@ from importlib.resources import files
 from operator import index as integer_index
 from pathlib import Path
 from time import perf_counter
+from typing import TYPE_CHECKING
 from typing import Any
 import dask
 
@@ -23,6 +24,7 @@ from paidiverpy.config.config_params import ConfigParams
 from paidiverpy.config.configuration import Configuration
 from paidiverpy.custom_layer.custom_layer import CustomLayer
 from paidiverpy.metadata_parser import MetadataParser
+from paidiverpy.models.parameter_comparison import ParameterComparisonConfig
 from paidiverpy.open_layer import OpenLayer
 from paidiverpy.pipeline.events import RunEvent
 from paidiverpy.pipeline.pipeline_params import STEPS_CLASS_TYPES
@@ -35,6 +37,9 @@ from paidiverpy.utils.install_packages import _normalise_dependencies
 from paidiverpy.utils.install_packages import check_and_install_dependencies
 from paidiverpy.utils.logging_functions import VerboseLevel
 from paidiverpy.utils.parallellisation import parse_parallellisation_params
+
+if TYPE_CHECKING:
+    from paidiverpy.pipeline.parameter_comparison import ParameterComparisonResult
 
 STEP_WITHOUT_PARAMS = 2
 STEP_WITH_PARAMS = 3
@@ -202,6 +207,30 @@ class Pipeline(Paidiverpy):
             self.images.progress_callback = previous_callback
             if self._progress_observer is not None:
                 self._progress_observer.close()
+
+    def compare_parameters(
+        self,
+        comparison: str | ParameterComparisonConfig,
+    ) -> "ParameterComparisonResult":
+        """Run a configured parameter comparison without modifying this pipeline.
+
+        Args:
+            comparison: A comparison name from the configuration or an explicit definition.
+
+        Returns:
+            Structured results for every compared step and parameter combination.
+        """
+        from paidiverpy.pipeline.parameter_comparison import ParameterComparison  # noqa: PLC0415
+
+        if isinstance(comparison, str):
+            matches = [item for item in self.config.parameter_comparisons if item.name == comparison]
+            if not matches:
+                msg = f"Parameter comparison '{comparison}' is not defined"
+                raise ValueError(msg)
+            comparison_config = matches[0]
+        else:
+            comparison_config = comparison
+        return ParameterComparison(self, comparison_config).run()
 
     def _run_steps(self) -> None:
         """Run the configured processing steps."""

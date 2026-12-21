@@ -12,6 +12,7 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 from paidiverpy.models.general_config import GeneralConfig
 from paidiverpy.models.library_params import LibraryConfig
+from paidiverpy.models.parameter_comparison import ParameterComparisonConfig
 from paidiverpy.models.step_config import ColourConfig
 from paidiverpy.models.step_config import ConvertConfig
 from paidiverpy.models.step_config import CustomConfig
@@ -66,6 +67,7 @@ class Configuration:
         self.is_remote = False
         self.output_is_remote = False
         self.steps: list[StepConfigUnion] = []
+        self.parameter_comparisons: list[ParameterComparisonConfig] = []
 
         if config_file_path:
             self._load_config_from_file(config_file_path)
@@ -112,6 +114,17 @@ class Configuration:
         self.general = GeneralConfig(**config_data["general"])
         self._update_remote_options()
         self._load_steps(config_data)
+        self._load_parameter_comparisons(config_data)
+
+    def _load_parameter_comparisons(self, config_data: dict[str, Any]) -> None:
+        """Load and validate optional parameter-comparison definitions."""
+        comparisons = [ParameterComparisonConfig(**item) for item in config_data.get("parameter_comparisons", [])]
+        names = [comparison.name for comparison in comparisons]
+        duplicates = sorted({name for name in names if names.count(name) > 1})
+        if duplicates:
+            msg = f"Parameter comparison names must be unique: {', '.join(duplicates)}"
+            raise_value_error(msg)
+        self.parameter_comparisons = comparisons
 
     @staticmethod
     def validate_config(config: dict[str, Any] | str | Path, local: bool = True) -> None:
@@ -349,6 +362,8 @@ class Configuration:
             ]
         else:
             result["steps"] = [step.to_dict() for step in self.steps]
+        if self.parameter_comparisons:
+            result["parameter_comparisons"] = [comparison.to_dict() for comparison in self.parameter_comparisons]
         return result
 
     def __repr__(self) -> str:
