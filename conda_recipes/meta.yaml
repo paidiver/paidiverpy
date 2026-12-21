@@ -1,4 +1,4 @@
-{% set sha256 = "4f55286715ead4dd661ee8d2e116a9f20720339e9138b2fb381705a8129ef7a1" %}
+{% set sha256 = "ed53616349f7182006e2f4f813fdc1cb8485bac258051eec5e94a6a89dac8447" %}
 {% set python_min = "3.10" %}
 {% set version = "0.4.3" %}
 {% set name = "paidiverpy" %}
@@ -48,6 +48,7 @@ requirements:
     - opencv >=4.11
     - rawpy >=0.24.0
     - pydantic >=2.9.2
+    - packaging >=24.2
     - requests >=2.25.1
     - xarray >=2024.12.0
 
