@@ -136,6 +136,7 @@ class TestSimplePipeline(BaseTestClass):
         assert event_types.index("compute_started") < event_types.index("compute_failed") < event_types.index("pipeline_failed")
         compute_failed = next(event for event in events if event.type == "compute_failed")
         assert compute_failed.duration_seconds is not None
+        assert compute_failed.phase == "image_computation"
         assert compute_failed.message == "materialization failed"
 
 

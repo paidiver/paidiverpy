@@ -16,13 +16,26 @@ ProgressPhase = Literal[
     "preview_generation",
 ]
 
+_LIFECYCLE_PHASES = {
+    "compute_started": "image_computation",
+    "compute_completed": "image_computation",
+    "compute_failed": "image_computation",
+    "image_loading_started": "image_loading",
+    "image_loading_completed": "image_loading",
+    "image_loading_failed": "image_loading",
+    "save_started": "image_saving",
+    "save_completed": "image_saving",
+    "save_failed": "image_saving",
+}
+
 
 @dataclass(frozen=True, slots=True)
 class RunEvent:
     """A lifecycle or progress event produced while a pipeline executes.
 
     Progress events use ``type="progress"`` and provide a phase, completed
-    count, and unit. ``total`` is ``None`` when it is unknown. Elapsed time is
+    count, and unit. ``total`` is ``None`` when it is unknown. Phase lifecycle
+    events identify the phase they start, complete, or fail. Elapsed time is
     measured from the start of the phase, and the estimated remaining time is
     omitted unless it can be estimated reliably. Progress counts describe the
     stated unit (for example, images or Dask tasks), not an inferred unit.
@@ -42,9 +55,32 @@ class RunEvent:
     estimated_remaining_seconds: float | None = None
 
     def __post_init__(self) -> None:
-        """Validate progress payloads while keeping lifecycle events unchanged."""
+        """Validate progress and phase lifecycle payloads."""
         if self.type == "progress":
             self._validate_progress()
+            return
+
+        if self.type in _LIFECYCLE_PHASES:
+            expected_phase = _LIFECYCLE_PHASES[self.type]
+            if self.phase is not None and self.phase != expected_phase:
+                msg = f"Event type '{self.type}' requires phase='{expected_phase}'"
+                raise ValueError(msg)
+            if (self.type.startswith("image_loading_") or self.type == "save_failed") and self.phase is None:
+                msg = f"Event type '{self.type}' requires phase='{expected_phase}'"
+                raise ValueError(msg)
+            if self.type in {"image_loading_failed", "save_failed"} and not self.message:
+                msg = f"Event type '{self.type}' requires an error message"
+                raise ValueError(msg)
+            progress_values = (
+                self.completed,
+                self.total,
+                self.unit,
+                self.elapsed_seconds,
+                self.estimated_remaining_seconds,
+            )
+            if any(value is not None for value in progress_values):
+                msg = "Progress fields can only be used with type='progress'"
+                raise ValueError(msg)
             return
 
         progress_values = (
@@ -56,7 +92,7 @@ class RunEvent:
             self.estimated_remaining_seconds,
         )
         if any(value is not None for value in progress_values):
-            msg = "Progress fields can only be used with type='progress'"
+            msg = "Progress fields can only be used with type='progress' or a phase lifecycle event"
             raise ValueError(msg)
 
     def _validate_progress(self) -> None:
@@ -81,5 +117,9 @@ class RunEvent:
             raise ValueError(msg)
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-serializable representation without empty fields."""
+        """Return a JSON-serializable representation without empty fields.
+
+        Returns:
+            dict[str, Any]: A dictionary representation of the event.
+        """
         return {key: value for key, value in asdict(self).items() if value is not None}

@@ -27,8 +27,24 @@ Module Contents
    
    A lifecycle or progress event produced while a pipeline executes.
 
-   Lifecycle events retain their existing fields. Progress updates use
-   ``type="progress"`` and include:
+   Phase lifecycle events identify the phase they report:
+
+   - ``image_loading_started``, ``image_loading_completed``, and
+     ``image_loading_failed`` report raw image loading and include
+     ``phase="image_loading"``.
+   - ``compute_started``, ``compute_completed``, and ``compute_failed`` report
+     lazy image materialization and include ``phase="image_computation"``.
+   - ``save_started``, ``save_completed``, and ``save_failed`` report image
+     export and include ``phase="image_saving"``. These events are emitted by
+     direct ``Pipeline.save_images()`` calls as well as ``run(save_images=True)``.
+   - Failed phase events include a ``message``. ``step_failed`` also identifies
+     the failed step by its name and type.
+
+   A ``step_completed`` event means the step's preparation finished; for lazy
+   arrays, it does not mean the transform has been computed. The
+   ``compute_completed`` event marks successful materialization.
+
+   Progress updates use ``type="progress"`` and include:
 
    - ``phase``: one of ``metadata``, ``image_loading``, ``step_preparation``,
      ``image_computation``, ``image_saving``, or ``preview_generation``.

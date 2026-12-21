@@ -461,6 +461,14 @@ details[open] summary {
   color: var(--ocean);
 }
 
+.step-card.run-prepared {
+  border-color: var(--aqua);
+}
+
+.step-card.run-prepared .step-run-status {
+  color: var(--ocean);
+}
+
 /* Completed Step */
 
 .step-card.run-completed {

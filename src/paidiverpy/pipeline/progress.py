@@ -7,6 +7,7 @@ from typing import Any
 from tqdm.auto import tqdm
 
 if TYPE_CHECKING:
+    from paidiverpy.pipeline.events import ProgressPhase
     from paidiverpy.pipeline.events import RunEvent
 
 _PHASE_LABELS = {
@@ -27,13 +28,32 @@ class ProgressObserver:
         self._lock = RLock()
 
     def __call__(self, event: RunEvent) -> None:
-        """Update the active bar from a pipeline event."""
+        """Update the active bar from a pipeline event.
+
+        Args:
+            event (RunEvent): The event to process.
+        """
         with self._lock:
             if event.type == "progress" and event.phase is not None and event.completed is not None:
                 self._update_progress(event)
-            elif event.type == "compute_started":
-                self._start("image_computation", total=None, unit=None)
-            elif event.type in {"compute_completed", "compute_failed", "pipeline_completed", "pipeline_failed"}:
+            elif event.type in {"compute_started", "image_loading_started", "save_started"}:
+                phase_defaults: dict[str, ProgressPhase] = {
+                    "compute_started": "image_computation",
+                    "image_loading_started": "image_loading",
+                    "save_started": "image_saving",
+                }
+                phase = event.phase or phase_defaults[event.type]
+                self._start(phase, total=None, unit=None)
+            elif event.type in {
+                "compute_completed",
+                "compute_failed",
+                "image_loading_completed",
+                "image_loading_failed",
+                "save_completed",
+                "save_failed",
+                "pipeline_completed",
+                "pipeline_failed",
+            }:
                 self._close()
 
     def close(self) -> None:
@@ -42,18 +62,40 @@ class ProgressObserver:
             self._close()
 
     def _update_progress(self, event: RunEvent) -> None:
-        if self._phase != event.phase or self._total != event.total:
+        """Update the active progress bar from a progress event.
+
+        Args:
+            event (RunEvent): The progress event to process.
+        """
+        completed = event.completed
+        if completed is None:
+            return
+        if self._phase != event.phase:
+            self._start(event.phase or "", total=event.total, unit=event.unit)
+        elif self._total is None and event.total is not None and self._bar is not None:
+            self._bar.total = event.total
+            self._bar.unit = event.unit or ""
+            self._bar.refresh()
+            self._total = event.total
+        elif self._total != event.total:
             self._start(event.phase or "", total=event.total, unit=event.unit)
         if self._bar is None:
             return
-        delta = event.completed - self._completed
+        delta = completed - self._completed
         if delta > 0:
             self._bar.update(delta)
-        self._completed = event.completed
-        if event.total is not None and event.completed >= event.total:
+        self._completed = completed
+        if event.total is not None and completed >= event.total:
             self._close()
 
     def _start(self, phase: str, total: int | None, unit: str | None) -> None:
+        """Start a new progress bar for a phase.
+
+        Args:
+            phase (str): The phase of the pipeline.
+            total (int | None): The total number of items to process, or None if unknown.
+            unit (str | None): The unit of measurement for the progress bar.
+        """
         self._close()
         description = _PHASE_LABELS.get(phase, phase.replace("_", " ").capitalize())
         if total is None:
@@ -65,6 +107,7 @@ class ProgressObserver:
         self._completed = 0
 
     def _close(self) -> None:
+        """Close the current progress bar and reset state."""
         if self._bar is not None:
             self._bar.close()
             self._bar = None

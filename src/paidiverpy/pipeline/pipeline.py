@@ -121,23 +121,28 @@ class Pipeline(Paidiverpy):
 
             self._run_steps()
             compute_started = perf_counter()
-            self._emit_event(RunEvent(type="compute_started", message="Materializing image data"))
+            self._emit_event(RunEvent(type="compute_started", phase="image_computation", message="Materializing image data"))
             try:
                 self._compute_images()
             except Exception as exc:
                 self._emit_event(
                     RunEvent(
                         type="compute_failed",
+                        phase="image_computation",
                         duration_seconds=perf_counter() - compute_started,
-                        message=str(exc),
+                        message=str(exc) or type(exc).__name__,
                     )
                 )
                 raise
-            self._emit_event(RunEvent(type="compute_completed", duration_seconds=perf_counter() - compute_started))
+            self._emit_event(
+                RunEvent(
+                    type="compute_completed",
+                    phase="image_computation",
+                    duration_seconds=perf_counter() - compute_started,
+                )
+            )
             if save_images:
-                self._emit_event(RunEvent(type="save_started"))
                 self.save_images()
-                self._emit_event(RunEvent(type="save_completed"))
         except Exception as exc:
             self._emit_event(RunEvent(type="pipeline_failed", duration_seconds=perf_counter() - started, message=str(exc)))
             raise
@@ -154,10 +159,30 @@ class Pipeline(Paidiverpy):
     ) -> None:
         """Save images and emit progress for completed image writes."""
         previous_callback = self.images.progress_callback
-        if self.event_callback is not None or self._progress_observer is not None:
-            self.images.progress_callback = self._emit_image_saving_progress
+        save_started = perf_counter()
+        self._emit_event(RunEvent(type="save_started", phase="image_saving"))
         try:
+            if self.event_callback is not None or self._progress_observer is not None:
+                self.images.progress_callback = self._emit_image_saving_progress
             super().save_images(step=step, image_format=image_format, output_path=output_path)
+        except Exception as exc:
+            self._emit_event(
+                RunEvent(
+                    type="save_failed",
+                    phase="image_saving",
+                    duration_seconds=perf_counter() - save_started,
+                    message=str(exc) or type(exc).__name__,
+                )
+            )
+            raise
+        else:
+            self._emit_event(
+                RunEvent(
+                    type="save_completed",
+                    phase="image_saving",
+                    duration_seconds=perf_counter() - save_started,
+                )
+            )
         finally:
             self.images.progress_callback = previous_callback
             if self._progress_observer is not None:
@@ -181,6 +206,7 @@ class Pipeline(Paidiverpy):
             )
             step_params["step_name"] = self._get_step_name(step_class)
             step_params["name"] = step_name
+            loading_started: float | None = None
             try:
                 if step_name == "raw":
                     step_instance = step_class(
@@ -200,8 +226,11 @@ class Pipeline(Paidiverpy):
                         parameters=step_params,
                         config_index=index - 1,
                     )
+                loading_started = self._start_image_loading(step_instance)
                 step_instance.run()
+                self._finish_image_loading(loading_started)
             except Exception as exc:
+                self._finish_image_loading(loading_started, error=exc)
                 self._emit_event(
                     RunEvent(
                         type="step_failed",
@@ -232,8 +261,51 @@ class Pipeline(Paidiverpy):
             del step_instance
             gc.collect()
 
+    def _start_image_loading(self, step_instance: object) -> float | None:
+        """Emit the start of raw loading and return its timing origin.
+
+        Args:
+            step_instance (object): The instance of the step.
+
+        Returns:
+            float | None: The timing origin of the loading, if it was started.
+        """
+        if not isinstance(step_instance, OpenLayer):
+            return None
+        started = perf_counter()
+        self._emit_event(RunEvent(type="image_loading_started", phase="image_loading"))
+        return started
+
+    def _finish_image_loading(self, started: float | None, error: Exception | None = None) -> None:
+        """Emit image-loading completion or failure when the step is a loader.
+
+        Args:
+            started (float | None): The timing origin of the loading, if it was started.
+            error (Exception | None): The error that occurred, if any.
+        """
+        if started is None:
+            return
+        if error is None:
+            event = RunEvent(
+                type="image_loading_completed",
+                phase="image_loading",
+                duration_seconds=perf_counter() - started,
+            )
+        else:
+            event = RunEvent(
+                type="image_loading_failed",
+                phase="image_loading",
+                duration_seconds=perf_counter() - started,
+                message=str(error) or type(error).__name__,
+            )
+        self._emit_event(event)
+
     def _emit_event(self, event: RunEvent) -> None:
-        """Notify an optional observer without coupling core execution to a UI."""
+        """Notify an optional observer without coupling core execution to a UI.
+
+        Args:
+            event (RunEvent): The event to emit.
+        """
         callback = self.event_callback
         if callback is None:
             callback = self._progress_observer
@@ -244,7 +316,13 @@ class Pipeline(Paidiverpy):
                 self.logger.exception("Pipeline event callback failed for event '%s'", event.type)
 
     def _emit_image_loading_progress(self, completed: int, total: int, elapsed_seconds: float) -> None:
-        """Create an image-loading progress event from the raw loader's counters."""
+        """Create an image-loading progress event from the raw loader's counters.
+
+        Args:
+            completed (int): The number of images loaded so far.
+            total (int): The total number of images to load.
+            elapsed_seconds (float): The elapsed time in seconds since the loading started.
+        """
         self._emit_event(
             RunEvent(
                 type="progress",
@@ -257,7 +335,13 @@ class Pipeline(Paidiverpy):
         )
 
     def _emit_image_saving_progress(self, completed: int, total: int, elapsed_seconds: float) -> None:
-        """Create an image-saving progress event from completed image writes."""
+        """Create an image-saving progress event from completed image writes.
+
+        Args:
+            completed (int): The number of images saved so far.
+            total (int): The total number of images to save.
+            elapsed_seconds (float): The elapsed time in seconds since the saving started.
+        """
         self._emit_event(
             RunEvent(
                 type="progress",
@@ -344,7 +428,11 @@ class Pipeline(Paidiverpy):
             raise ValueError(msg)
 
     def _validate_from_step(self, from_step: int | None) -> None:
-        """Validate the from_step parameter."""
+        """Validate the from_step parameter.
+
+        Args:
+            from_step (int | None): The step to start from.
+        """
         if from_step is not None:
             if not self.images.images:
                 msg = "You cannot run the pipeline from a specific step if no step has been run"
