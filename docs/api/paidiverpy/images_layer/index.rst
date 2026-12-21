@@ -159,7 +159,7 @@ Module Contents
           !! processed by numpydoc !!
 
 
-   .. py:method:: get_step(step: str | int | None = None, last: bool = False, flag: None | int = None) -> xarray.Dataset
+   .. py:method:: get_step(step: str | int | None = None, last: bool = False, flag: int | None = None) -> xarray.Dataset
 
       
       Get a step by name or order.
@@ -379,7 +379,7 @@ Module Contents
           !! processed by numpydoc !!
 
 
-   .. py:method:: process_single_image(img: numpy.ndarray[Any, Any], height: numpy.ndarray[Any, Any], width: numpy.ndarray[Any, Any], filename: numpy.ndarray[Any, Any], output_path: pathlib.Path, image_format: str, s3_client: dask.distributed.Client | None, processor: collections.abc.Callable) -> int
+   .. py:method:: process_single_image(img: numpy.ndarray[Any, Any], height: numpy.ndarray[Any, Any], width: numpy.ndarray[Any, Any], filename: numpy.ndarray[Any, Any], output_path: pathlib.Path, image_format: str, s3_client: dask.distributed.Client | None, processor: collections.abc.Callable, progress_callback: collections.abc.Callable[[], None] | None = None) -> int
       :staticmethod:
 
 
@@ -402,6 +402,8 @@ Module Contents
       :type s3_client: Client | None
       :param processor: The processing function to use.
       :type processor: Callable
+      :param progress_callback: Called after the image is saved.
+      :type progress_callback: Callable[[], None] | None
 
       :returns: The status code (0 for success).
       :rtype: int

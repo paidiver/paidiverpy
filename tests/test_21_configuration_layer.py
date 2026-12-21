@@ -135,7 +135,7 @@ def test_configuration_init_add_steps_without_general_warns(caplog: pytest.LogCa
 
 def test_configuration_output_path_docker_branch(monkeypatch: pytest.MonkeyPatch):
     """Test get_output_path when running in docker."""
-    from paidiverpy.config import configuration as config_mod
+    from paidiverpy.config import configuration as config_mod  # noqa: PLC0415
 
     config = Configuration(config_file_path="tests/config_files/config_simple.yml")
 
@@ -196,8 +196,6 @@ def test_configuration_add_step_invalid_index_raises():
 
 def test_configuration_add_step_validate_rolls_back():
     """Test add_step rollback when validation fails."""
-    from jsonschema.exceptions import ValidationError
-
     config = Configuration(config_file_path="tests/config_files/config_simple.yml")
     before = list(config.steps)
 
@@ -212,7 +210,7 @@ def test_configuration_add_step_validate_rolls_back():
 
 def test_configuration_validate_config_remote_schema(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     """Test validate_config with remote schema (line 169 exit path)."""
-    from paidiverpy.config import configuration as config_mod
+    from paidiverpy.config import configuration as config_mod  # noqa: PLC0415
 
     cfg_file = tmp_path / "config.yml"
     cfg_file.write_text("general: {}\nsteps: []\n", encoding="utf-8")

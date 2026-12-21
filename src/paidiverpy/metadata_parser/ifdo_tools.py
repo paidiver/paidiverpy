@@ -250,7 +250,7 @@ def map_fields_to_ifdo(
     return ifdo_data
 
 
-def map_exif_to_ifdo(metadata: dict[str, Any]) -> str | None | dict[str, Any]:
+def map_exif_to_ifdo(metadata: dict[str, Any]) -> str | dict[str, Any] | None:
     """Map EXIF metadata to iFDO format.
 
     Args:
@@ -314,7 +314,7 @@ def map_exif_to_ifdo(metadata: dict[str, Any]) -> str | None | dict[str, Any]:
     }
 
     cleaned = clean_dict(exif_to_ifdo)
-    return cleaned if cleaned else {}
+    return cleaned or {}
 
 
 def format_ifdo_validation_error(text: list[str]) -> str:

@@ -35,6 +35,7 @@ Submodules
 
    /api/paidiverpy/utils/base_model/index
    /api/paidiverpy/utils/benchmark/index
+   /api/paidiverpy/utils/dask_progress/index
    /api/paidiverpy/utils/data/index
    /api/paidiverpy/utils/docker/index
    /api/paidiverpy/utils/exceptions/index

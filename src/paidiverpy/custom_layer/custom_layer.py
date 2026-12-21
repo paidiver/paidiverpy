@@ -74,6 +74,7 @@ class CustomLayer(Paidiverpy):
         )
 
         self.step_name = step_name
+        self._dependencies_prepared = False
 
         self.config_index = self.config.add_step(config_index, parameters, step_class=CustomLayer)
         self.step_metadata = self._calculate_steps_metadata(self.config.steps[self.config_index])
@@ -89,7 +90,8 @@ class CustomLayer(Paidiverpy):
             add_new_step (bool, optional): Whether to add a new step to the images object.
         Defaults to True.
         """
-        check_and_install_dependencies(self.step_metadata.get("dependencies"), self.step_metadata.get("dependencies_path"))
+        if not self._dependencies_prepared:
+            check_and_install_dependencies(self.step_metadata.get("dependencies"), self.step_metadata.get("dependencies_path"))
         algorithm_name = self.step_metadata.get("name", "")
         try:
             method = getattr(self, algorithm_name)
@@ -108,3 +110,11 @@ class CustomLayer(Paidiverpy):
         else:
             images = self.process_images(method, params)
         self.update_image_step(images)
+
+    def set_dependencies_prepared(self, prepared: bool) -> None:
+        """Set the dependencies prepared flag.
+
+        Args:
+            prepared (bool): Whether the dependencies are prepared.
+        """
+        self._dependencies_prepared = prepared

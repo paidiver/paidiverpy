@@ -30,24 +30,27 @@ You can also build the package from source. To do so, you need to clone the repo
   cd paidiverpy
 
 
-2. (Optional) Create a Python virtual environment to manage dependencies separately from other projects. For example, using `conda`:
+2. Install the source checkout and its locked dependencies:
+
+From the repository root, ``uv sync`` creates a virtual environment, installs
+the local checkout, and uses ``uv.lock`` to keep dependency versions
+reproducible:
 
 .. code-block:: text
 
-  conda env create -f environment.yml
-  conda activate Paidiverpy
+  uv sync --locked
 
-3. Install the paidiverpy package:
-
-The Conda environment supplies Python and pip. Installing Paidiverpy also
-installs its runtime dependencies from the package metadata.
+Install optional dependencies from the lockfile as needed. For example:
 
 .. code-block:: text
 
-  python -m pip install -e .
+  uv sync --locked --extra notebooks
+  uv sync --locked --extra gui
+  uv sync --locked --extra custom
 
-To include a Jupyter kernel and notebook execution tools, use
-``python -m pip install -e ".[notebooks]"`` instead.
+The ``custom`` extra provides ``pip`` for custom algorithms that declare
+dependencies to be installed automatically. For details and pre-install
+options, see :ref:`guide_custom_algorithms`.
 
 - **Use the Docker image**:
 
@@ -93,4 +96,14 @@ To use the browser-based dashboard, install the optional GUI dependencies:
 
 .. code-block:: text
 
-  pip install "paidiverpy[gui]"
+  python -m pip install "paidiverpy[gui]"
+
+The ``gui`` extra provides the FastAPI, Uvicorn, and psutil dependencies used by
+the browser dashboard. Install it into the same environment where you run
+``paidiverpy --gui``.
+
+For notebook-based workflows, install the optional Jupyter dependencies:
+
+.. code-block:: text
+
+  python -m pip install "paidiverpy[notebooks]"

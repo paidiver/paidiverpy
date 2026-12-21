@@ -173,4 +173,10 @@ using the Paidiverpy CLI.
 
    .. code-block:: bash
 
+      uv pip install plotly
+
+   Or use pip:
+
+   .. code-block:: bash
+
       pip install plotly

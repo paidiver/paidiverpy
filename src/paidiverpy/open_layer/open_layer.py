@@ -5,6 +5,7 @@ import logging
 import uuid
 from collections.abc import Callable
 from pathlib import Path
+from time import perf_counter
 from typing import Any
 import dask
 import dask.array as da
@@ -15,6 +16,7 @@ from dask import compute
 from dask import delayed
 from dask.diagnostics import ProgressBar
 from dask.distributed import Client
+from dask.distributed import as_completed
 from paidiverpy import Paidiverpy
 from paidiverpy.config.config_params import ConfigParams
 from paidiverpy.config.configuration import Configuration
@@ -31,6 +33,7 @@ from paidiverpy.open_layer.utils import open_image_remote
 from paidiverpy.open_layer.utils import pad_image
 from paidiverpy.sampling_layer import SamplingLayer
 from paidiverpy.utils.base_model import BaseModel
+from paidiverpy.utils.dask_progress import DaskProgressCallback
 from paidiverpy.utils.docker import is_running_in_docker
 from paidiverpy.utils.object_store import define_storage_options
 
@@ -88,6 +91,7 @@ class OpenLayer(Paidiverpy):
             verbose=verbose,
         )
         self.step_name = step_name
+        self.progress_callback: Callable[[int, int, float], None] | None = None
         if parameters:
             self.config.add_general(parameters)
         is_docker = is_running_in_docker()
@@ -184,18 +188,18 @@ class OpenLayer(Paidiverpy):
                     )
                 )
 
-            if self.client is not None:
-                results = self.client.gather(self.client.compute(delayed_list))
-            else:
-                with dask.config.set(scheduler="threads", num_workers=self.n_jobs), ProgressBar():
-                    results = list(compute(*delayed_list))
+            results = self._compute_delayed_images(delayed_list)
             for result in results:
                 images_info["image"].append(result[0])
                 images_info["metadata"].append(result[1])
                 images_info["height"].append(result[2])
                 images_info["width"].append(result[3])
         else:
-            for filename, file_metadata in metadata.iterrows():
+            total = len(metadata)
+            progress_started = perf_counter()
+            progress_interval = max(1, (total + 99) // 100)
+            self._emit_image_loading_progress(completed=0, total=total, started=progress_started)
+            for completed, (filename, file_metadata) in enumerate(metadata.iterrows(), start=1):
                 img_path = self.correct_input_path + filename if remote else self.correct_input_path / filename
                 img, metadata, height, width = OpenLayer.process_single_image(
                     img_path=img_path,
@@ -210,7 +214,38 @@ class OpenLayer(Paidiverpy):
                 images_info["metadata"].append(metadata)
                 images_info["height"].append(height)
                 images_info["width"].append(width)
+                if completed == 1 or completed % progress_interval == 0 or completed == total:
+                    self._emit_image_loading_progress(completed=completed, total=total, started=progress_started)
         return images_info
+
+    def _compute_delayed_images(self, delayed_list: list[Any]) -> list[Any]:
+        """Compute delayed image reads while retaining ordered progress reporting."""
+        if self.client is None:
+            progress = ProgressBar() if self.progress_callback is None else DaskProgressCallback(self.progress_callback)
+            with dask.config.set(scheduler="threads", num_workers=self.n_jobs), progress:
+                return list(compute(*delayed_list))
+
+        futures = self.client.compute(delayed_list)
+        if self.progress_callback is None:
+            return self.client.gather(futures)
+
+        total = len(futures)
+        started = perf_counter()
+        self._emit_image_loading_progress(completed=0, total=total, started=started)
+        positions = {future.key: index for index, future in enumerate(futures)}
+        results: list[Any] = [None] * total
+        interval = max(1, (total + 99) // 100)
+        for completed, (future, result) in enumerate(as_completed(futures, with_results=True), start=1):
+            results[positions[future.key]] = result
+            if completed == 1 or completed % interval == 0 or completed == total:
+                self._emit_image_loading_progress(completed=completed, total=total, started=started)
+        return results
+
+    def _emit_image_loading_progress(self, completed: int, total: int, started: float) -> None:
+        """Emit throttled progress for sequential image loading."""
+        if self.progress_callback is None:
+            return
+        self.progress_callback(completed, total, perf_counter() - started)
 
     @staticmethod
     def process_single_image(

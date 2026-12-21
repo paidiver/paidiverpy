@@ -461,6 +461,14 @@ details[open] summary {
   color: var(--ocean);
 }
 
+.step-card.run-prepared {
+  border-color: var(--aqua);
+}
+
+.step-card.run-prepared .step-run-status {
+  color: var(--ocean);
+}
+
 /* Completed Step */
 
 .step-card.run-completed {
@@ -601,6 +609,29 @@ details[open] summary {
 
 .mem-dot {
   fill: var(--coral);
+}
+
+.pipeline-progress {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f7fafb;
+}
+
+.pipeline-progress-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+#pipeline-progress-bar {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--aqua);
 }
 
 /* Chart Tooltip */

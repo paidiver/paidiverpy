@@ -2,15 +2,16 @@ name: lint-check
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-    - dev
   pull_request:
     branches:
     - dev
     - main
   schedule:
   - cron: '0 0 1 * *' # first day of every month at midnight
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -34,25 +35,29 @@ jobs:
         run: |
           npm ci
           npm run check:frontend
-      - name: Set up Python 3.10
+      - name: Set up Python 3.13
         uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          python-version: "3.13"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
       - name: Python info
         shell: bash -e {0}
         run: |
           which python
           python --version
-      - name: Install Ruff
-        # Match the version in pyproject.toml's dev extra.
-        run: python -m pip install ruff==0.9.5
       - name: Check style against standards using ruff
         run: |
-          ruff check
-          ruff format --check
+          uv run --locked --only-group lint ruff check .
+          uv run --locked --only-group lint ruff format --check
 
   linkChecker:
-    if: github.actor != 'github-actions[bot]'
+    if: ${{ github.actor != 'github-actions[bot]' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     permissions:
       issues: write # required for peter-evans/create-issue-from-file

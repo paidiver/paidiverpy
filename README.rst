@@ -19,30 +19,6 @@ To install paidiverpy, run:
 
    pip install paidiverpy
 
-Build from Source
------------------
-
-1. Clone the repository:
-
-   .. code-block:: bash
-
-      # https
-      git clone https://github.com/paidiver/paidiverpy.git
-      cd paidiverpy
-
-2. (Optional) Create a Python virtual environment to manage dependencies separately from other projects. For example, using `conda`:
-
-   .. code-block:: bash
-
-      conda env create -f environment.yml
-      conda activate Paidiverpy
-
-3. Install Paidiverpy and its runtime dependencies:
-
-   .. code-block:: bash
-
-      python -m pip install -e .
-
 Usage
 =====
 

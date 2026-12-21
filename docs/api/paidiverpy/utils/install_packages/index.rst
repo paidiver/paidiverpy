@@ -5,7 +5,7 @@ paidiverpy.utils.install_packages
 
 .. autoapi-nested-parse::
 
-   This module contains functions to check and install dependencies.
+   Install custom-algorithm dependencies into the active Python environment.
 
    ..
        !! processed by numpydoc !!
@@ -23,17 +23,13 @@ Functions
 Module Contents
 ---------------
 
-.. py:function:: check_and_install_dependencies(dependencies: str | None, dependencies_path: str | pathlib.Path | None) -> None
+.. py:function:: check_and_install_dependencies(dependencies: str | collections.abc.Sequence[str] | None, dependencies_path: str | pathlib.Path | collections.abc.Sequence[str | pathlib.Path] | None) -> None
 
    
-   Check and install dependencies.
+   Install custom-algorithm requirements before executing the algorithm.
 
-   :param dependencies: The dependencies to check and install.
-   :type dependencies: str, None
-   :param dependencies_path: The path to a file containing dependencies.
-   :type dependencies_path: str, Path, None
-
-   :raises PackageNotFoundError: If the package is not found.
+   Requirements are passed to pip together so its resolver can enforce version
+   constraints. Requirements files are delegated to pip's ``-r`` handling.
 
 
 

@@ -2,6 +2,7 @@
 
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 import numpy as np
 import pandas as pd
 import pytest
@@ -119,6 +120,24 @@ class TestSimplePipeline(BaseTestClass):
         with pytest.raises(ValueError) as cm:
             Pipeline(config_file_path="tests/config_files/config_benthic.yml", verbose=20)
         assert "Invalid verbose level:" in str(cm.value)
+
+    def test_compute_failure_emits_phase_failure(self):
+        """A failed image materialization emits its phase failure before pipeline failure."""
+        events = []
+        pipeline = Pipeline(config_file_path="tests/config_files/config_benthic.yml", event_callback=events.append)
+        with (
+            patch.object(pipeline, "_run_steps"),
+            patch.object(pipeline, "_compute_images", side_effect=RuntimeError("materialization failed")),
+            pytest.raises(RuntimeError, match="materialization failed"),
+        ):
+            pipeline.run()
+
+        event_types = [event.type for event in events]
+        assert event_types.index("compute_started") < event_types.index("compute_failed") < event_types.index("pipeline_failed")
+        compute_failed = next(event for event in events if event.type == "compute_failed")
+        assert compute_failed.duration_seconds is not None
+        assert compute_failed.phase == "image_computation"
+        assert compute_failed.message == "materialization failed"
 
 
 if __name__ == "__main__":

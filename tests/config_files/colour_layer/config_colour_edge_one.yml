@@ -3,6 +3,10 @@ general:
   output_path: "./output"
   n_jobs: 8
   image_open_args: "BMP"
+  sampling:
+    - mode: "fixed"
+      params:
+        value: 3
 
 steps:
   - colour:

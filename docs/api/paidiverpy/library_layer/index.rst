@@ -46,6 +46,9 @@ Package Contents
    
    Apply a configured OpenCV or scikit-image function to every image.
 
+   Images are passed to the configured function without automatic channel
+   reordering. Configure explicit color conversions when required, and return
+   color output to RGB or RGBA before it is used as the final pipeline image.
 
 
 

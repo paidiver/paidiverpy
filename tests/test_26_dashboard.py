@@ -1,6 +1,18 @@
 """Tests for the optional dashboard's pure API behavior."""
 
+import pytest
+from paidiverpy.dashboard import run
 from paidiverpy.dashboard.registry import dashboard_registry
+
+
+def test_run_reports_missing_optional_gui_dependencies(monkeypatch: pytest.MonkeyPatch):
+    """The dashboard startup error identifies missing GUI dependencies and install steps."""
+    monkeypatch.setattr("paidiverpy.dashboard.find_spec", lambda module: None if module == "fastapi" else object())
+
+    with pytest.raises(RuntimeError, match="fastapi") as error:
+        run()
+
+    assert "python -m pip install 'paidiverpy[gui]'" in str(error.value)
 
 
 def test_registry_exposes_all_core_step_categories():

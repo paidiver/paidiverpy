@@ -304,7 +304,8 @@ class TestColourLayer(BaseTestClass):
 
     def test_edge_one(self):
         """Test the colour edge step."""
-        number_images = 7
+        number_steps = 7
+        number_images_first_step = 3
         pipeline = Pipeline(config_file_path="tests/config_files/colour_layer/config_colour_edge_one.yml")
         assert isinstance(pipeline, Pipeline)
         assert isinstance(pipeline.config, Configuration)
@@ -312,8 +313,9 @@ class TestColourLayer(BaseTestClass):
         assert isinstance(pipeline._repr_html_(), str)
         pipeline.run()
         images = pipeline.images.images
-        assert len(images) == number_images
+        assert len(images) == number_steps
         assert isinstance(images, xr.Dataset)
+        assert images["images_0"].shape[0] == number_images_first_step
         assert isinstance(images["images_0"][0].values, np.ndarray)
         assert images["images_0"][0].dtype.itemsize == EIGHT_BITS_SIZE
         assert images["images_0"][0].values.mean() != images["images_1"][0].values.mean()

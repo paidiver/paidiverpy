@@ -103,7 +103,7 @@ class SamplingLayer(Paidiverpy):
         self.step_metadata = self._calculate_steps_metadata(self.config.steps[self.config_index])
         self.raise_error = self._calculate_raise_error()
 
-    def run(self, add_new_step: bool = True) -> None | pd.DataFrame:
+    def run(self, add_new_step: bool = True) -> pd.DataFrame | None:
         """Run the resample layer steps on the images based on the configuration.
 
         Args:

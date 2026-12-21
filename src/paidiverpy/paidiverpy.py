@@ -347,7 +347,7 @@ class Paidiverpy:
             last = True
         if not output_path:
             output_path = self.config.general.output_path
-        self.logger.info("Saving images from step: %s", step if not last else "last")
+        self.logger.debug("Saving images from step: %s", step if not last else "last")
 
         self.images.save(
             config=self.config,
@@ -360,7 +360,7 @@ class Paidiverpy:
             use_dask=self.use_dask,
         )
         self.set_metadata(dataset_metadata={"output_path": str(output_path)})
-        self.logger.info("Images are saved to the path: %s", output_path)
+        self.logger.debug("Images are saved to the path: %s", output_path)
 
     def remove_images(self) -> None:
         """Remove output images from the output path."""

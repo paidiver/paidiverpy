@@ -17,6 +17,8 @@ const state = {
   yamlLocations: [],
   memorySamples: [],
   memorySteps: [],
+  exportInProgress: false,
+  phaseFailed: false,
 };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -699,6 +701,8 @@ async function saveSelectedStep() {
     step = Number($("#image-step").value);
   button.disabled = true;
   button.textContent = "Saving…";
+  state.exportInProgress = true;
+  let messageCursor = 0;
   try {
     const started = await api("/api/export", {
       method: "POST",
@@ -707,6 +711,12 @@ async function saveSelectedStep() {
     while (true) {
       await new Promise((resolve) => setTimeout(resolve, 1000));
       const result = await api("/api/exports/" + started.export_id);
+      for (const message of (result.messages || []).slice(messageCursor)) {
+        if (message.event === "run_event") handleRunEvent(message);
+        else if (message.event === "log")
+          appendLog(message.message, message.level === "error" ? "log-error" : "");
+      }
+      messageCursor = (result.messages || []).length;
       if (result.status === "complete") {
         toast(`Images saved to ${result.output_path}`);
         break;
@@ -719,6 +729,7 @@ async function saveSelectedStep() {
   } catch (e) {
     toast(e.message);
   } finally {
+    state.exportInProgress = false;
     button.disabled = false;
     button.textContent = "Save images";
   }
@@ -733,19 +744,101 @@ const fmtMb = (value) =>
     : value >= 1024
       ? `${(value / 1024).toFixed(1)} GB`
       : `${Math.round(value)} MB`;
+const formatDuration = (seconds) => {
+  const rounded = Math.max(0, Math.round(seconds));
+  return rounded < 60 ? `${rounded}s` : `${Math.floor(rounded / 60)}m ${rounded % 60}s`;
+};
 function resetRunDisplay() {
   state.memorySamples = [];
   state.memorySteps = [];
+  state.exportInProgress = false;
   $("#memory-meter").hidden = false;
   $("#memory-chart").innerHTML = "";
   $("#memory-current").textContent = "–";
   $("#memory-peak").textContent = "–";
   $("#memory-data").textContent = "–";
   $("#memory-time").textContent = "–";
+  $("#pipeline-progress").hidden = true;
+  $("#pipeline-progress-phase").textContent = "";
+  $("#pipeline-progress-count").textContent = "";
+  $("#pipeline-progress-bar").max = 1;
+  $("#pipeline-progress-bar").value = 0;
+  state.phaseFailed = false;
   $("#general-run-status").textContent = "Pending";
   for (const card of $$(".step-card")) {
-    card.classList.remove("run-running", "run-completed", "run-failed");
-    $(".step-run-status", card).textContent = "Pending";
+    card.classList.remove("run-running", "run-prepared", "run-completed", "run-failed");
+    const status = $(".step-run-status", card);
+    status.textContent = "Pending";
+    delete status.dataset.duration;
+  }
+}
+function showPipelineProgress(
+  phase,
+  completed = 0,
+  total = null,
+  unit = "",
+  estimatedRemainingSeconds = null,
+) {
+  const labels = {
+      image_computation: "Computing image data",
+      image_loading: "Loading images",
+      image_saving: "Saving images",
+    },
+    panel = $("#pipeline-progress"),
+    progressBar = $("#pipeline-progress-bar");
+  panel.hidden = false;
+  $("#pipeline-progress-phase").textContent = labels[phase] || label(phase);
+  if (total == null) {
+    progressBar.removeAttribute("value");
+    $("#pipeline-progress-count").textContent = "";
+  } else {
+    progressBar.max = Math.max(total, 1);
+    progressBar.value = total === 0 ? 1 : Math.min(completed, total);
+    const eta =
+      estimatedRemainingSeconds == null
+        ? ""
+        : ` · about ${formatDuration(estimatedRemainingSeconds)} remaining`;
+    $("#pipeline-progress-count").textContent =
+      `${completed.toLocaleString()} / ${total.toLocaleString()} ${unit}${eta}`;
+  }
+  if (state.exportInProgress && phase === "image_saving") {
+    $("#save-images").textContent =
+      total == null ? "Saving…" : `Saving ${completed.toLocaleString()}/${total.toLocaleString()}…`;
+  }
+}
+function stopPipelineProgress(phase, outcome, message = "") {
+  const labels = {
+      image_computation: "Image computation",
+      image_loading: "Image loading",
+      image_saving: "Image saving",
+    },
+    panel = $("#pipeline-progress"),
+    progressBar = $("#pipeline-progress-bar");
+  panel.hidden = false;
+  $("#pipeline-progress-phase").textContent =
+    `${labels[phase] || label(phase || "pipeline")} ${outcome}`;
+  progressBar.max = 1;
+  progressBar.value = 0;
+  $("#pipeline-progress-count").textContent = message;
+  state.phaseFailed = outcome === "failed";
+}
+function completePreparedSteps() {
+  const generalStatus = $("#general-run-status");
+  if (generalStatus.textContent.startsWith("Prepared")) generalStatus.textContent = "✓ Complete";
+  for (const card of $$(".step-card.run-prepared")) {
+    const status = $(".step-run-status", card),
+      duration = status.dataset.duration;
+    status.textContent = duration ? `✓ ${duration}` : "✓ Complete";
+    card.classList.remove("run-prepared");
+    card.classList.add("run-completed");
+  }
+}
+function markPreparedStepsFailed() {
+  const generalStatus = $("#general-run-status");
+  if (generalStatus.textContent.startsWith("Prepared"))
+    generalStatus.textContent = "Output unavailable";
+  for (const card of $$(".step-card.run-prepared")) {
+    $(".step-run-status", card).textContent = "Output unavailable";
   }
 }
 function drawMemory() {
@@ -790,9 +883,91 @@ function handleMemory(event) {
   $("#memory-time").textContent = `${event.elapsed_seconds.toFixed(1)} s`;
   drawMemory();
 }
+function appendRunEventLog(event) {
+  const duration =
+      event.duration_seconds == null ? "" : ` in ${event.duration_seconds.toFixed(1)}s`,
+    phaseLabels = {
+      image_computation: "computing images",
+      image_loading: "loading images",
+      image_saving: "saving images",
+    };
+  if (event.type === "step_started") {
+    const position = event.step_index == null ? "" : ` ${event.step_index + 1}`;
+    appendLog(`Running step${position}: ${event.step_name || event.step_type || "unknown"}`);
+  } else if (event.type === "step_completed") {
+    appendLog(
+      `Completed step: ${event.step_name || event.step_type || "unknown"}${duration}`,
+      "log-success",
+    );
+  } else if (event.type === "step_failed") {
+    appendLog(
+      `Failed step: ${event.step_name || event.step_type || "unknown"}${event.message ? `: ${event.message}` : ""}`,
+      "log-error",
+    );
+  } else if (["image_loading_started", "compute_started", "save_started"].includes(event.type)) {
+    appendLog(`${label(phaseLabels[event.phase] || event.phase || "processing")}…`);
+  } else if (
+    ["image_loading_completed", "compute_completed", "save_completed"].includes(event.type)
+  ) {
+    appendLog(
+      `Completed ${phaseLabels[event.phase] || event.phase || "processing"}${duration}${event.message ? ` · ${event.message}` : ""}`,
+      "log-success",
+    );
+  } else if (["image_loading_failed", "compute_failed", "save_failed"].includes(event.type)) {
+    appendLog(
+      `Failed ${phaseLabels[event.phase] || event.phase || "processing"}${event.message ? `: ${event.message}` : ""}`,
+      "log-error",
+    );
+  }
+}
 function handleRunEvent(event) {
   const kind = event.type,
     index = event.step_index;
+  appendRunEventLog(event);
+  if (kind === "progress") {
+    state.phaseFailed = false;
+    showPipelineProgress(
+      event.phase,
+      event.completed,
+      event.total,
+      event.unit,
+      event.estimated_remaining_seconds,
+    );
+    return;
+  }
+  if (kind === "image_loading_started" || kind === "save_started" || kind === "compute_started") {
+    const phase = event.phase || (kind === "compute_started" ? "image_computation" : null);
+    state.phaseFailed = false;
+    showPipelineProgress(phase);
+    return;
+  }
+  if (
+    kind === "image_loading_completed" ||
+    kind === "save_completed" ||
+    kind === "compute_completed"
+  ) {
+    const phase = event.phase || "image_computation";
+    showPipelineProgress(phase, 1, 1, "phase");
+    $("#pipeline-progress-phase").textContent = `${label(phase)} complete`;
+    $("#pipeline-progress-count").textContent =
+      event.duration_seconds == null ? "" : `${event.duration_seconds.toFixed(1)} s`;
+    state.phaseFailed = false;
+    if (kind === "compute_completed") completePreparedSteps();
+    return;
+  }
+  if (kind === "image_loading_failed" || kind === "save_failed" || kind === "compute_failed") {
+    stopPipelineProgress(event.phase, "failed", event.message || "See run log for details.");
+    if (kind === "compute_failed") markPreparedStepsFailed();
+    return;
+  }
+  if (kind === "pipeline_failed") {
+    if (!state.phaseFailed) stopPipelineProgress("pipeline", "failed", event.message || "");
+    return;
+  }
+  if (kind === "pipeline_completed") {
+    state.phaseFailed = false;
+    return;
+  }
   if (!kind.startsWith("step_")) return;
   const card = index === 0 ? null : $(`.step-card[data-runtime-index="${index}"]`),
     status = index === 0 ? $("#general-run-status") : card?.querySelector(".step-run-status");
@@ -800,15 +975,19 @@ function handleRunEvent(event) {
   if (kind === "step_started") {
     status.textContent = "Running…";
     if (card) {
-      card.classList.remove("run-completed", "run-failed");
+      card.classList.remove("run-prepared", "run-completed", "run-failed");
       card.classList.add("run-running");
       card.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
   } else if (kind === "step_completed") {
-    status.textContent = `✓ ${event.duration_seconds.toFixed(1)} s`;
+    const duration = event.duration_seconds == null ? "" : `${event.duration_seconds.toFixed(1)} s`;
+    status.textContent = duration
+      ? `Prepared · ${duration} awaiting computation`
+      : "Prepared · awaiting computation";
     if (card) {
-      card.classList.remove("run-running");
-      card.classList.add("run-completed");
+      card.classList.remove("run-running", "run-completed", "run-failed");
+      card.classList.add("run-prepared");
+      status.dataset.duration = duration;
     }
   } else if (kind === "step_failed") {
     status.textContent = "Failed";
@@ -853,6 +1032,7 @@ function streamEvents() {
     if (event.event === "error") {
       appendLog(`${event.error_type}: ${event.message}`, "log-error");
       $("#run-state").textContent = "Failed";
+      if (!state.phaseFailed) stopPipelineProgress("pipeline", "failed", event.message || "");
     }
     if (event.event === "closed") {
       $("#run").disabled = false;
