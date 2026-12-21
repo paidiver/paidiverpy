@@ -10,6 +10,7 @@ from time import perf_counter
 from typing import TYPE_CHECKING
 from typing import Any
 import dask
+from paidiverpy.utils.report import export_pipeline_report
 
 try:
     import psutil
@@ -633,6 +634,15 @@ class Pipeline(Paidiverpy):
                 otherwise None.
         """
         return self.config.export(output_path)
+
+    def export_report(self, output_path: str | Path = "pipeline_report.html", max_images: int = 12) -> None:
+        """Export an HTML report containing the pipeline configuration and available results.
+
+        Args:
+            output_path: HTML file to create.
+            max_images: Maximum number of preview images shown for each retained step.
+        """
+        export_pipeline_report(self, output_path, max_images=max_images)
 
     def add_step(
         self,

@@ -224,3 +224,32 @@ def test_comparison_export_validates_selection_mode(tmp_path: Path) -> None:
         comparison.export_images(output_path=tmp_path, combinations="invalid")
     with pytest.raises(ValueError, match="Select at least one"):
         comparison.export_images(output_path=tmp_path, combinations="selected")
+
+
+def test_pipeline_and_comparison_export_html_reports(tmp_path: Path) -> None:
+    """Export portable HTML reports from the pipeline and comparison APIs."""
+    pipeline = Pipeline(config_file_path=CONFIG_PATH)
+    pipeline_report = tmp_path / "pipeline" / "report.html"
+    assert pipeline.export_report(pipeline_report) is None
+    pipeline_html = pipeline_report.read_text(encoding="utf-8")
+    assert "<!doctype html>" in pipeline_html
+    assert "PaidiverPy pipeline report" in pipeline_html
+    assert "Configuration" in pipeline_html
+
+    comparison = pipeline.compare_parameters("processing_comparison")
+    comparison.select("blur", 1)
+    comparison_report = tmp_path / "comparison" / "report.html"
+    assert comparison.export_report(comparison_report) is None
+    comparison_html = comparison_report.read_text(encoding="utf-8")
+    assert "PaidiverPy comparison report: processing_comparison" in comparison_html
+    assert "Combination 0" in comparison_html
+    assert "Selected" in comparison_html
+    assert "data:image/" in comparison_html
+
+
+def test_comparison_report_rejects_remote_destination() -> None:
+    """Keep HTML report writes local until object-store writing is supported."""
+    comparison = Pipeline(config_file_path=CONFIG_PATH).compare_parameters("processing_comparison")
+
+    with pytest.raises(ValueError, match="local output path"):
+        comparison.export_report("s3://bucket/report.html")

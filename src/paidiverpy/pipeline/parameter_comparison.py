@@ -271,6 +271,26 @@ class ParameterComparisonResult:
             )
         )
 
+    def export_report(self, output_path: str | Path | None = None) -> None:
+        """Export an HTML report containing all comparison results and selections.
+
+        Args:
+            output_path: HTML file to create. By default, write ``report.html``
+                inside the comparison's configured output directory.
+        """
+        from paidiverpy.utils.report import export_comparison_report  # noqa: PLC0415
+
+        if output_path is None:
+            output_path = self._join_output_path(
+                self._pipeline.config.general.output_path,
+                self._safe_path_part(self.name),
+                "report.html",
+            )
+        if str(output_path).startswith(("http://", "https://", "s3://")):
+            msg = "HTML reports currently require a local output path"
+            raise ValueError(msg)
+        export_comparison_report(self, output_path)
+
     def _resolve_exports(self, combinations: str) -> list[tuple[StepComparisonResult, CombinationResult]]:
         if combinations not in {"all", "selected"}:
             msg = "combinations must be either 'all' or 'selected'"
