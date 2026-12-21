@@ -139,7 +139,7 @@ Package Contents
           !! processed by numpydoc !!
 
 
-   .. py:method:: export_metadata(output_format: str = 'csv', output_path: str = 'metadata', metadata: pandas.DataFrame | None = None, dataset_metadata: dict[str, Any] | None = None, from_step: int = -1) -> None
+   .. py:method:: export_metadata(output_format: str = 'csv', output_path: str | pathlib.Path = 'metadata', metadata: pandas.DataFrame | None = None, dataset_metadata: dict[str, Any] | None = None, from_step: int = -1) -> None
 
       
       Export metadata to a file.
@@ -147,8 +147,9 @@ Package Contents
       :param output_format: Format of the output file. It can be
       :type output_format: str, optional
 
-      "csv", "json", "IFDO", or "croissant". Defaults to "csv".
-          output_path (str, optional): Path to the output file. Defaults to "metadata".
+      "csv", "json", or "IFDO". Defaults to "csv".
+          output_path (str | Path, optional): File path or stem, existing directory, or directory path ending in "/".
+              Defaults to "metadata".
           metadata (pd.DataFrame, optional): Metadata DataFrame. Defaults to None.
           dataset_metadata (dict, optional): Dataset metadata. Defaults to None.
           from_step (int, optional): Step from which to export metadata. Defaults to None, which means last step.
@@ -221,7 +222,7 @@ Package Contents
           !! processed by numpydoc !!
 
 
-   .. py:method:: convert_metadata_to(dataset_metadata: dict[str, Any], metadata: pandas.DataFrame, output_path: str, output_format: str, from_step: int = -1) -> None
+   .. py:method:: convert_metadata_to(dataset_metadata: dict[str, Any], metadata: pandas.DataFrame, output_path: str | pathlib.Path, output_format: str, from_step: int = -1) -> None
       :staticmethod:
 
 
@@ -232,12 +233,12 @@ Package Contents
       :type dataset_metadata: dict
       :param metadata: Metadata to convert.
       :type metadata: pd.DataFrame
-      :param output_path: Path to save the converted metadata.
-      :type output_path: str
+      :param output_path: File path or stem, existing directory, or directory path ending in "/".
+      :type output_path: str | Path
       :param output_format: Type of metadata to convert to. It can be "csv",
       :type output_format: str
 
-      "json", "IFDO", or "croissant".
+      "json" or "IFDO".
           from_step (int): Step to filter metadata. Default is -1, which means the last step.
 
 

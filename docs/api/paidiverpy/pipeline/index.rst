@@ -35,6 +35,7 @@ Submodules
 
    /api/paidiverpy/pipeline/events/index
    /api/paidiverpy/pipeline/pipeline_params/index
+   /api/paidiverpy/pipeline/progress/index
 
 
 Classes
@@ -76,6 +77,9 @@ Package Contents
    :param track_changes: Whether to track changes. Defaults to None, which means
                          it will be set to the value of the configuration file.
    :type track_changes: bool
+   :param event_callback: Optional event observer. When omitted,
+                          progress is displayed in the terminal or notebook at info verbosity.
+   :type event_callback: Callable[[RunEvent], None] | None
    :param logger: The logger object.
    :type logger: logging.Logger
    :param raise_error: Whether to raise an error.
@@ -134,6 +138,30 @@ Package Contents
           !! processed by numpydoc !!
 
 
+   .. py:method:: save_images(step: str | int | None = None, image_format: str = 'png', output_path: str | pathlib.Path | None = None) -> None
+
+      
+      Save images and emit progress for completed image writes.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+      ..
+          !! processed by numpydoc !!
+
+
    .. py:method:: process_custom_algorithm(step_params: dict[str, Any], config_index: int) -> paidiverpy.custom_layer.custom_layer.CustomLayer
 
       
@@ -169,7 +197,7 @@ Package Contents
           !! processed by numpydoc !!
 
 
-   .. py:method:: export_config(output_path: str | None = None) -> None | str
+   .. py:method:: export_config(output_path: str | None = None) -> str | None
 
       
       Export the configuration to a yaml file.

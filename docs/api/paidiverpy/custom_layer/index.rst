@@ -130,3 +130,29 @@ Package Contents
           !! processed by numpydoc !!
 
 
+   .. py:method:: set_dependencies_prepared(prepared: bool) -> None
+
+      
+      Set the dependencies prepared flag.
+
+      :param prepared: Whether the dependencies are prepared.
+      :type prepared: bool
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+      ..
+          !! processed by numpydoc !!
+
+

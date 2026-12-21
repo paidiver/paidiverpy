@@ -206,7 +206,7 @@ Package Contents
           !! processed by numpydoc !!
 
 
-   .. py:method:: export(output_path: pathlib.Path | str | None) -> None | str
+   .. py:method:: export(output_path: pathlib.Path | str | None) -> str | None
 
       
       Export the configuration to a file.

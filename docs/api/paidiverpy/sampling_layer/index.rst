@@ -97,7 +97,7 @@ Package Contents
    ..
        !! processed by numpydoc !!
 
-   .. py:method:: run(add_new_step: bool = True) -> None | pandas.DataFrame
+   .. py:method:: run(add_new_step: bool = True) -> pandas.DataFrame | None
 
       
       Run the resample layer steps on the images based on the configuration.

@@ -88,7 +88,7 @@ jobs:
       - name: Run cross-platform smoke tests
         if: ${{ !matrix.full_test }}
         run: |
-          uv run --locked pytest --no-cov -ra -v -s tests/test_pipeline_events.py
+          uv run --locked pytest --no-cov -ra -v -s tests/test_27_pipeline_events.py
 
       - name: Upload coverage to Codecov
         if: ${{ matrix.coverage && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
