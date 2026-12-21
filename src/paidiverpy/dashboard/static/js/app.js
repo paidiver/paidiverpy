@@ -906,7 +906,9 @@ function appendRunEventLog(event) {
     );
   } else if (["image_loading_started", "compute_started", "save_started"].includes(event.type)) {
     appendLog(`${label(phaseLabels[event.phase] || event.phase || "processing")}…`);
-  } else if (["image_loading_completed", "compute_completed", "save_completed"].includes(event.type)) {
+  } else if (
+    ["image_loading_completed", "compute_completed", "save_completed"].includes(event.type)
+  ) {
     appendLog(
       `Completed ${phaseLabels[event.phase] || event.phase || "processing"}${duration}${event.message ? ` · ${event.message}` : ""}`,
       "log-success",
