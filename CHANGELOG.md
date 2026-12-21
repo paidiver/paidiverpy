@@ -1,5 +1,25 @@
 # Changelog
 
+## [Unreleased](https://github.com/paidiver/paidiverpy/tree/HEAD)
+
+[Full Changelog](https://github.com/paidiver/paidiverpy/compare/v0.4.3...HEAD)
+
+**Closed issues:**
+
+- Create reusable pipeline templates for common scientific use cases [\#250](https://github.com/paidiver/paidiverpy/issues/250)
+- Improve documentation with visual examples of image processing methods [\#248](https://github.com/paidiver/paidiverpy/issues/248)
+- Incorrect image colours when exporting images processed by custom algorithms [\#247](https://github.com/paidiver/paidiverpy/issues/247)
+- Autoapi on the documentation is generation classes twice \(with and without relative paths\) [\#189](https://github.com/paidiver/paidiverpy/issues/189)
+
+**Merged pull requests:**
+
+- 248 improve documentation with visual examples of image processing methods [\#254](https://github.com/paidiver/paidiverpy/pull/254) ([soutobias](https://github.com/soutobias))
+- 247 incorrect image colours when exporting images processed by custom algorithms [\#252](https://github.com/paidiver/paidiverpy/pull/252) ([soutobias](https://github.com/soutobias))
+
+## [v0.4.3](https://github.com/paidiver/paidiverpy/tree/v0.4.3) (2026-11-30)
+
+[Full Changelog](https://github.com/paidiver/paidiverpy/compare/v0.4.2...v0.4.3)
+
 ## [v0.4.2](https://github.com/paidiver/paidiverpy/tree/v0.4.2) (2026-11-27)
 
 [Full Changelog](https://github.com/paidiver/paidiverpy/compare/v0.4.0...v0.4.2)
