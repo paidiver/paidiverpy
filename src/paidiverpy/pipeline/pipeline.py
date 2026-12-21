@@ -454,10 +454,7 @@ class Pipeline(Paidiverpy):
             total_headroom += max(0, memory_limit - rss)
 
         estimated_peak = output_bytes * PERSIST_PEAK_MEMORY_FACTOR
-        return (
-            estimated_peak <= total_headroom * PERSIST_HEADROOM_FRACTION
-            and output_bytes <= driver_available * PERSIST_MAX_DRIVER_MEMORY_FRACTION
-        )
+        return estimated_peak <= total_headroom * PERSIST_HEADROOM_FRACTION and output_bytes <= driver_available * PERSIST_MAX_DRIVER_MEMORY_FRACTION
 
     @staticmethod
     def _estimate_collection_bytes(collection: object) -> int | None:
