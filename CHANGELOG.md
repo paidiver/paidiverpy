@@ -6,6 +6,7 @@
 
 **Closed issues:**
 
+- Add other layers to parameter comparison [\#258](https://github.com/paidiver/paidiverpy/issues/258)
 - Bug with export ifdo is adding a new uuid for the images and image-set [\#256](https://github.com/paidiver/paidiverpy/issues/256)
 - Implement parameter grid search and visual comparison of processing results [\#253](https://github.com/paidiver/paidiverpy/issues/253)
 - Improve processing progress indicators and execution feedback [\#251](https://github.com/paidiver/paidiverpy/issues/251)
@@ -17,6 +18,7 @@
 
 **Merged pull requests:**
 
+- Add custom and library layer to the grid params [\#260](https://github.com/paidiver/paidiverpy/pull/260) ([soutobias](https://github.com/soutobias))
 - Correct docker path [\#259](https://github.com/paidiver/paidiverpy/pull/259) ([soutobias](https://github.com/soutobias))
 - 253 implement parameter grid search and visual comparison of processing results [\#257](https://github.com/paidiver/paidiverpy/pull/257) ([soutobias](https://github.com/soutobias))
 - 248 improve documentation with visual examples of image processing methods [\#254](https://github.com/paidiver/paidiverpy/pull/254) ([soutobias](https://github.com/soutobias))
