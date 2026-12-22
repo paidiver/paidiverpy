@@ -402,7 +402,11 @@ function setupAdd() {
 
 function eligibleComparisonSteps() {
   return state.config.steps
-    .map((item, index) => ({ index: index + 1, category: Object.keys(item)[0], data: Object.values(item)[0] }))
+    .map((item, index) => ({
+      index: index + 1,
+      category: Object.keys(item)[0],
+      data: Object.values(item)[0],
+    }))
     .filter((item) => ["colour", "convert"].includes(item.category));
 }
 function renderComparisons() {
@@ -410,38 +414,64 @@ function renderComparisons() {
     root = $("#comparison-editor"),
     chooser = $("#comparison-name");
   root.innerHTML = "";
-  chooser.innerHTML = comparison ? `<option value="${escapeHtml(comparison.name)}">${escapeHtml(comparison.name)}</option>` : '<option value="">No comparison configured</option>';
+  chooser.innerHTML = comparison
+    ? `<option value="${escapeHtml(comparison.name)}">${escapeHtml(comparison.name)}</option>`
+    : '<option value="">No comparison configured</option>';
   $("#add-comparison").disabled = Boolean(comparison);
   if (comparison) {
     const card = document.createElement("article");
     card.className = "comparison-edit-card";
     card.dataset.configPath = "parameter_comparisons";
-    card.innerHTML = '<div class="comparison-edit-head"><b>Parameter comparison</b><button class="icon-button comparison-remove">×</button></div><div class="form-grid comparison-basics"></div><div class="comparison-targets"></div><button class="add-comparison-target">＋ Add compared step</button>';
+    card.innerHTML =
+      '<div class="comparison-edit-head"><b>Parameter comparison</b><button class="icon-button comparison-remove">×</button></div><div class="form-grid comparison-basics"></div><div class="comparison-targets"></div><button class="add-comparison-target">＋ Add compared step</button>';
     const basics = $(".comparison-basics", card);
     basics.append(
-      field({ name: "name", type: "string", description: "Unique comparison name." }, comparison.name, (value) => {
-        comparison.name = value || "parameter_comparison";
-        changed();
-      }, "parameter_comparisons.name"),
-      field({ name: "first", type: "integer", description: "Number of input images to compare." }, comparison.images?.first ?? 1, (value) => {
-        comparison.images = { first: value || 1 };
-        changed(false);
-      }, "parameter_comparisons.images.first"),
+      field(
+        { name: "name", type: "string", description: "Unique comparison name." },
+        comparison.name,
+        (value) => {
+          comparison.name = value || "parameter_comparison";
+          changed();
+        },
+        "parameter_comparisons.name",
+      ),
+      field(
+        { name: "first", type: "integer", description: "Number of input images to compare." },
+        comparison.images?.first ?? 1,
+        (value) => {
+          comparison.images = { first: value || 1 };
+          changed(false);
+        },
+        "parameter_comparisons.images.first",
+      ),
     );
     const targets = $(".comparison-targets", card);
     for (const [targetIndex, target] of (comparison.steps || []).entries()) {
       const row = document.createElement("div"),
         options = eligibleComparisonSteps()
-          .map((step) => `<option value="${escapeHtml(step.data.name)}" ${String(target.step) === String(step.index) || target.step === step.data.name ? "selected" : ""}>${step.index}: ${escapeHtml(step.data.name || step.data.mode)}</option>`)
+          .map(
+            (step) =>
+              `<option value="${escapeHtml(step.data.name)}" ${String(target.step) === String(step.index) || target.step === step.data.name ? "selected" : ""}>${step.index}: ${escapeHtml(step.data.name || step.data.mode)}</option>`,
+          )
           .join("");
       row.className = "comparison-target-row";
       row.innerHTML = `<label>Step<select>${options}</select></label><label>Parameter grid (JSON)<textarea spellcheck="false">${escapeHtml(JSON.stringify(target.param_grid || {}, null, 2))}</textarea></label><button class="icon-button">×</button>`;
-      $("select", row).onchange = (event) => { target.step = event.target.value; changed(false); };
-      $("textarea", row).onchange = (event) => {
-        try { target.param_grid = JSON.parse(event.target.value); changed(false); }
-        catch { toast("Parameter grid must be a JSON object of value lists"); }
+      $("select", row).onchange = (event) => {
+        target.step = event.target.value;
+        changed(false);
       };
-      $("button", row).onclick = () => { comparison.steps.splice(targetIndex, 1); changed(); };
+      $("textarea", row).onchange = (event) => {
+        try {
+          target.param_grid = JSON.parse(event.target.value);
+          changed(false);
+        } catch {
+          toast("Parameter grid must be a JSON object of value lists");
+        }
+      };
+      $("button", row).onclick = () => {
+        comparison.steps.splice(targetIndex, 1);
+        changed();
+      };
       targets.append(row);
     }
     $(".add-comparison-target", card).onclick = () => {
@@ -820,10 +850,14 @@ async function waitForExport(exportId, successMessage) {
     const result = await api("/api/exports/" + exportId);
     for (const message of (result.messages || []).slice(messageCursor)) {
       if (message.event === "run_event") handleRunEvent(message);
-      else if (message.event === "log") appendLog(message.message, message.level === "error" ? "log-error" : "");
+      else if (message.event === "log")
+        appendLog(message.message, message.level === "error" ? "log-error" : "");
     }
     messageCursor = (result.messages || []).length;
-    if (result.status === "complete") { toast(successMessage || `Export saved to ${result.output_path}`); return result; }
+    if (result.status === "complete") {
+      toast(successMessage || `Export saved to ${result.output_path}`);
+      return result;
+    }
     if (result.status === "failed") {
       const error = result.messages.find((item) => item.event === "error");
       throw new Error(error?.message || "Export failed");
@@ -840,8 +874,9 @@ async function savePipelineReport() {
     const started = await api(`/api/runs/${state.runId}/report`, { method: "POST" });
     await waitForExport(started.export_id, "Pipeline report is ready");
     window.open(`/api/exports/${started.export_id}/download`, "_blank");
-  } catch (error) { toast(error.message); }
-  finally {
+  } catch (error) {
+    toast(error.message);
+  } finally {
     for (const button of buttons) {
       button.disabled = false;
       button.textContent = "Export report";
@@ -850,8 +885,12 @@ async function savePipelineReport() {
 }
 async function showComparisonResults() {
   if (!state.runId) return;
-  try { state.comparisonResult = await api(`/api/comparisons/${state.runId}`); }
-  catch (error) { if (!String(error.message).includes("not ready")) toast(error.message); return; }
+  try {
+    state.comparisonResult = await api(`/api/comparisons/${state.runId}`);
+  } catch (error) {
+    if (!String(error.message).includes("not ready")) toast(error.message);
+    return;
+  }
   const root = $("#comparison-results");
   root.innerHTML = "";
   for (const step of state.comparisonResult.steps) {
@@ -862,16 +901,21 @@ async function showComparisonResults() {
       const group = document.createElement("div");
       group.className = "comparison-image-group";
       group.innerHTML = `<h4>${escapeHtml(original.filename)}</h4><div class="comparison-gallery"></div>`;
-      const gallery = $(".comparison-gallery", group), originalCard = document.createElement("article");
+      const gallery = $(".comparison-gallery", group),
+        originalCard = document.createElement("article");
       originalCard.className = "comparison-result-card original";
       originalCard.innerHTML = `<b>Original input</b><a href="${original.url}" target="_blank"><img loading="lazy" src="${original.url}" alt="Original input"></a>`;
       gallery.append(originalCard);
       for (const candidate of step.combinations) {
-        const card = document.createElement("article"), image = candidate.images[imageIndex];
+        const card = document.createElement("article"),
+          image = candidate.images[imageIndex];
         card.className = `comparison-result-card${candidate.selected ? " selected" : ""}${candidate.error ? " failed" : ""}`;
         card.innerHTML = `<div class="comparison-card-head"><b>Combination ${candidate.id}</b>${candidate.selected ? "<span>Selected</span>" : ""}</div>${image ? `<a href="${image.url}" target="_blank"><img loading="lazy" src="${image.url}" alt="Combination ${candidate.id}"></a>` : `<p class="comparison-error">${escapeHtml(candidate.error || "No output")}</p>`}<pre>${escapeHtml(JSON.stringify(candidate.parameters, null, 2))}</pre><small>${candidate.duration_seconds.toFixed(2)} s</small><button ${candidate.error ? "disabled" : ""}>Select</button>`;
         $("button", card).onclick = async () => {
-          await api(`/api/comparisons/${state.runId}/select`, { method: "POST", body: JSON.stringify({ step: step.index, combination: candidate.id }) });
+          await api(`/api/comparisons/${state.runId}/select`, {
+            method: "POST",
+            body: JSON.stringify({ step: step.index, combination: candidate.id }),
+          });
           await showComparisonResults();
         };
         gallery.append(card);
@@ -880,7 +924,9 @@ async function showComparisonResults() {
     });
     root.append(section);
   }
-  $("#apply-comparison").disabled = !state.comparisonResult.steps.some((step) => step.combinations.some((candidate) => candidate.selected));
+  $("#apply-comparison").disabled = !state.comparisonResult.steps.some((step) =>
+    step.combinations.some((candidate) => candidate.selected),
+  );
   $("#export-comparison").disabled = false;
 }
 async function runComparison() {
@@ -891,13 +937,20 @@ async function runComparison() {
     setBuilderLocked(true);
     $("#run-comparison").disabled = true;
     $("#comparison-results").innerHTML = '<p class="empty">Running comparison…</p>';
-    const result = await api("/api/comparisons/run", { method: "POST", body: JSON.stringify({ config: state.config }) });
+    const result = await api("/api/comparisons/run", {
+      method: "POST",
+      body: JSON.stringify({ config: state.config }),
+    });
     state.runId = result.run_id;
     state.runKind = "comparison";
     state.comparisonResult = null;
     $("#stop").disabled = false;
     streamEvents();
-  } catch (error) { setBuilderLocked(false); $("#run-comparison").disabled = false; toast(error.message); }
+  } catch (error) {
+    setBuilderLocked(false);
+    $("#run-comparison").disabled = false;
+    toast(error.message);
+  }
 }
 async function applyComparison() {
   try {
@@ -905,7 +958,9 @@ async function applyComparison() {
     state.config = result.config;
     await changed();
     toast("Selected parameters applied to the pipeline configuration");
-  } catch (error) { toast(error.message); }
+  } catch (error) {
+    toast(error.message);
+  }
 }
 async function exportComparison() {
   const button = $("#export-comparison");
@@ -914,12 +969,21 @@ async function exportComparison() {
   try {
     const started = await api("/api/comparisons/export", {
       method: "POST",
-      body: JSON.stringify({ run_id: state.runId, combinations: $("#comparison-export-scope").value, image_format: $("#comparison-export-format").value, report: $("#comparison-export-report").checked }),
+      body: JSON.stringify({
+        run_id: state.runId,
+        combinations: $("#comparison-export-scope").value,
+        image_format: $("#comparison-export-format").value,
+        report: $("#comparison-export-report").checked,
+      }),
     });
     const result = await waitForExport(started.export_id);
     if (result.report_path) window.open(`/api/exports/${started.export_id}/download`, "_blank");
-  } catch (error) { toast(error.message); }
-  finally { button.disabled = false; button.textContent = "Export results"; }
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Export results";
+  }
 }
 // -----------------------------------------------------------------------------
 // Memory chart and structured pipeline progress
@@ -1092,16 +1156,29 @@ function appendRunEventLog(event) {
       `Failed step: ${event.step_name || event.step_type || "unknown"}${event.message ? `: ${event.message}` : ""}`,
       "log-error",
     );
-  } else if (["image_loading_started", "compute_started", "save_started", "comparison_started"].includes(event.type)) {
+  } else if (
+    ["image_loading_started", "compute_started", "save_started", "comparison_started"].includes(
+      event.type,
+    )
+  ) {
     appendLog(`${label(phaseLabels[event.phase] || event.phase || "processing")}…`);
   } else if (
-    ["image_loading_completed", "compute_completed", "save_completed", "comparison_completed"].includes(event.type)
+    [
+      "image_loading_completed",
+      "compute_completed",
+      "save_completed",
+      "comparison_completed",
+    ].includes(event.type)
   ) {
     appendLog(
       `Completed ${phaseLabels[event.phase] || event.phase || "processing"}${duration}${event.message ? ` · ${event.message}` : ""}`,
       "log-success",
     );
-  } else if (["image_loading_failed", "compute_failed", "save_failed", "comparison_failed"].includes(event.type)) {
+  } else if (
+    ["image_loading_failed", "compute_failed", "save_failed", "comparison_failed"].includes(
+      event.type,
+    )
+  ) {
     appendLog(
       `Failed ${phaseLabels[event.phase] || event.phase || "processing"}${event.message ? `: ${event.message}` : ""}`,
       "log-error",
@@ -1125,11 +1202,16 @@ function handleRunEvent(event) {
       $("#comparison-progress").hidden = false;
       $("#comparison-progress-bar").max = Math.max(event.total || 1, 1);
       $("#comparison-progress-bar").value = event.completed;
-      $("#comparison-progress-count").textContent = `${event.completed} / ${event.total ?? "?"} ${event.unit}`;
+      $("#comparison-progress-count").textContent =
+        `${event.completed} / ${event.total ?? "?"} ${event.unit}`;
     }
     return;
   }
-  if (["image_loading_started", "save_started", "compute_started", "comparison_started"].includes(kind)) {
+  if (
+    ["image_loading_started", "save_started", "compute_started", "comparison_started"].includes(
+      kind,
+    )
+  ) {
     const phase = event.phase || (kind === "compute_started" ? "image_computation" : null);
     state.phaseFailed = false;
     showPipelineProgress(phase);
@@ -1150,7 +1232,9 @@ function handleRunEvent(event) {
     if (kind === "compute_completed") completePreparedSteps();
     return;
   }
-  if (["image_loading_failed", "save_failed", "compute_failed", "comparison_failed"].includes(kind)) {
+  if (
+    ["image_loading_failed", "save_failed", "compute_failed", "comparison_failed"].includes(kind)
+  ) {
     stopPipelineProgress(event.phase, "failed", event.message || "See run log for details.");
     if (kind === "compute_failed") markPreparedStepsFailed();
     return;
