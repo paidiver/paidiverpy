@@ -5,7 +5,7 @@ paidiverpy.pipeline
 
 .. autoapi-nested-parse::
 
-
+   
    __init__.py for pipeline module.
 
 
@@ -55,7 +55,7 @@ Package Contents
    Bases: :py:obj:`paidiverpy.Paidiverpy`
 
 
-
+   
    Pipeline builder class for image preprocessing.
 
    :param config_params: The configuration parameters.
@@ -107,7 +107,7 @@ Package Contents
 
    .. py:method:: run(from_step: int | None = None, close_client: bool = True, save_images: bool = False) -> None
 
-
+      
       Run the pipeline.
 
       :param from_step: The step to start from. Defaults to None,
@@ -141,7 +141,7 @@ Package Contents
 
    .. py:method:: save_images(step: str | int | None = None, image_format: str = 'png', output_path: str | pathlib.Path | None = None) -> None
 
-
+      
       Save images and emit progress for completed image writes.
 
 
@@ -165,7 +165,7 @@ Package Contents
 
    .. py:method:: compare_parameters(comparison: paidiverpy.models.parameter_comparison.ParameterComparisonConfig | None = None) -> src.paidiverpy.pipeline.parameter_comparison.parameter_comparison.ParameterComparisonResult
 
-
+      
       Run a configured parameter comparison without modifying this pipeline.
 
       :param comparison: An explicit definition or None to use the configured comparison.
@@ -192,7 +192,7 @@ Package Contents
 
    .. py:method:: emit_event(event: paidiverpy.pipeline.events.RunEvent) -> None
 
-
+      
       Notify an optional observer without coupling core execution to a UI.
 
       :param event: The event to emit.
@@ -218,7 +218,7 @@ Package Contents
 
    .. py:method:: process_custom_algorithm(step_params: dict[str, Any], config_index: int) -> paidiverpy.custom_layer.custom_layer.CustomLayer
 
-
+      
       Process a custom algorithm.
 
       :param step_params: The parameters of the custom algorithm.
@@ -253,7 +253,7 @@ Package Contents
 
    .. py:method:: get_steps_params(step: tuple[str, type, dict[str, Any]] | tuple[str, type]) -> tuple[str, type, dict[str, Any]]
 
-
+      
       Get the parameters of the step.
 
       :param step: The step.
@@ -279,7 +279,7 @@ Package Contents
 
    .. py:method:: export_config(output_path: str | None = None) -> str | None
 
-
+      
       Export the configuration to a yaml file.
 
       :param output_path: The path to save the configuration file.
@@ -311,7 +311,7 @@ Package Contents
 
    .. py:method:: export_report(output_path: str | pathlib.Path = 'pipeline_report.html', max_images: int = 12) -> None
 
-
+      
       Export an HTML report containing the pipeline configuration and available results.
 
       :param output_path: HTML file to create.
@@ -337,7 +337,7 @@ Package Contents
 
    .. py:method:: add_step(step_name: str, step_class: type, parameters: dict[str, Any], index: int | None = None, substitute: bool = False) -> None
 
-
+      
       Add a step to the pipeline.
 
       :param step_name: Name of the step.
@@ -373,7 +373,7 @@ Package Contents
 
    .. py:method:: get_step_name(step_class: type) -> str
 
-
+      
       Get the name of the step class.
 
       :param step_class: The class of the step.

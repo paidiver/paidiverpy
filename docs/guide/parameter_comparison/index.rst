@@ -1,18 +1,32 @@
 .. _guide_parameter_comparison:
 
-Choosing processing parameters
-==============================
+Choosing processing parameters visually
+=======================================
 
-This guide uses a small image sample to compare blur and sharpen parameters,
-inspect their full-resolution results, and apply the preferred settings to a
-pipeline. For the complete field and method reference, see
-:ref:`parameter_comparison`.
+Image processing rarely has one set of parameters that works equally well for
+all datasets. The parameter comparison feature lets you test several values on
+a small selection of images, inspect the results side by side, and apply your
+preferred settings to a Paidiverpy pipeline.
 
-1. Begin with a working pipeline
---------------------------------
+This guide demonstrates a blur and sharpen comparison. For configuration fields,
+API details and limitations, see :ref:`parameter_comparison`.
 
-Parameter comparison is most useful after the ordinary pipeline runs with one
-valid set of parameters. Begin with the processing steps you intend to tune:
+What you will do
+----------------
+
+You will:
+
+* Start with an existing, working processing pipeline.
+* Choose a representative subset of images.
+* Define parameter grids for two processing steps.
+* Run the comparison and inspect candidate images.
+* Select and apply preferred parameter combinations.
+* Export the images, HTML report and updated configuration.
+
+1. Configure the processing pipeline
+------------------------------------
+
+Create a file called ``comparison.yml`` with a normal processing pipeline:
 
 .. code-block:: yaml
 
@@ -35,47 +49,21 @@ valid set of parameters. Begin with the processing steps you intend to tune:
            alpha: 1.5
            beta: -0.5
 
-The normal values are still important. When several steps are compared
-independently, the normal output of an upstream target becomes the input to a
-downstream target.
+These normal parameter values remain important: the comparison evaluates each
+target step independently, using the input that the normal pipeline would
+provide at that point.
 
-2. Choose representative images
---------------------------------
+2. Choose images and parameter values
+-------------------------------------
 
-Add one comparison object and begin with one image. This keeps the first run
-quick and makes large grids easier to diagnose:
-
-.. code-block:: yaml
-
-   parameter_comparisons:
-     name: processing_comparison
-     images:
-       first: 1
-     steps: []
-
-For a heterogeneous dataset, use a few known filenames instead:
-
-.. code-block:: yaml
-
-   images:
-     filenames:
-       - dark_image.jpg
-       - bright_image.jpg
-       - low_contrast_image.jpg
-
-Only one of ``first``, ``indices``, and ``filenames`` can be used.
-
-3. Add small parameter grids
-----------------------------
-
-Complete the comparison with a few values around the normal configuration:
+Add the following section to the same YAML file:
 
 .. code-block:: yaml
 
    parameter_comparisons:
      name: processing_comparison
      images:
-       first: 1
+       first: 2
      steps:
        - step: blur
          param_grid:
@@ -86,12 +74,29 @@ Complete the comparison with a few values around the normal configuration:
            alpha: [1.0, 1.5, 2.0]
            beta: [-0.5, 0.0]
 
-The blur grid creates three candidates. The sharpen grid creates six because
-every ``alpha`` is paired with every ``beta``. The two grids remain
-independent, so Paidiverpy does not create 18 cross-step combinations.
+This configuration compares three blur combinations and six sharpen
+combinations on the first two images. The sharpen grid is the Cartesian product
+of its ``alpha`` and ``beta`` values (3 x 2 = 6). The two step grids are **not**
+combined into 18 multi-step configurations.
 
-4. Run and inspect the comparison
----------------------------------
+Instead of ``first``, you can specify particular zero-based indices or image
+filenames:
+
+.. code-block:: yaml
+
+   images:
+     indices: [0, 4, 8]
+
+.. code-block:: yaml
+
+   images:
+     filenames: [image_001.jpg, image_010.jpg]
+
+Use only one of ``first``, ``indices`` or ``filenames``. A small but diverse
+sample is usually more informative than a large number of similar images.
+
+3. Run the comparison
+---------------------
 
 .. code-block:: python
 
@@ -100,37 +105,65 @@ independent, so Paidiverpy does not create 18 cross-step combinations.
    pipeline = Pipeline(config_file_path="comparison.yml")
    comparison = pipeline.compare_parameters()
 
-In Jupyter, place ``comparison`` on the final line of a cell to display the
-original and candidate images. The parameters are also available as data:
+The comparison does not modify the source pipeline. In Jupyter, display the
+comparison by placing the object on the final line of a notebook cell:
 
 .. code-block:: python
 
+   comparison
+
+The HTML representation shows input images and the generated candidates,
+allowing visual inspection without saving each image manually.
+
+4. Inspect the results
+----------------------
+
+You can also inspect the comparison programmatically:
+
+.. code-block:: python
+
+   comparison.steps
    comparison.summary
+   comparison.results_
    comparison.get_parameters("blur", 0)
 
-Combination identifiers start at zero. If processing fails for one candidate,
-the gallery and summary retain its error while the remaining candidates can
-still be reviewed.
+Combination identifiers start at zero. Each candidate records its validated
+parameters, processing duration, generated images and any processing error.
+A failed candidate remains available for diagnosis, but cannot be selected.
 
-5. Select preferred candidates
--------------------------------
+.. note::
 
-Select by the step name and combination identifier shown in the result:
+   The comparison uses the **normal configured output** of earlier steps as
+   input to later steps. For ``raw -> blur -> sharpen``, the blur candidates
+   use raw images, while sharpen candidates use images produced by the normal
+   blur setting (``sigma: 1.0``). Choosing a blur candidate does not rerun
+   the sharpen grid with that candidate's output.
+
+5. Select preferred combinations
+--------------------------------
+
+Once you have identified the candidates you prefer, select them using the step
+name and combination identifier:
 
 .. code-block:: python
 
    comparison.select("blur", 1)
    comparison.select("sharpen", 2)
+
    comparison.selected_params_
 
-Use the zero-based pipeline index instead of a name when two pipeline steps
-have the same name.
+You can use a zero-based pipeline step index instead of a name, particularly
+when the same step name occurs more than once.
 
-6. Export evidence of the decision
-----------------------------------
+.. important::
 
-Notebook previews are thumbnails. Export full-resolution images when fine
-detail matters:
+   ``select()`` only records your choices. It does **not** change the pipeline
+   configuration or run the full dataset.
+
+6. Export comparison results
+----------------------------
+
+Export all successful candidates at full resolution:
 
 .. code-block:: python
 
@@ -140,71 +173,113 @@ detail matters:
        combinations="all",
    )
 
-After making selections, a smaller export can contain only the chosen results:
+Or export only your selected candidates:
 
 .. code-block:: python
 
    comparison.export_images(
        output_path="selected_output",
+       image_format="png",
        combinations="selected",
    )
 
-Create an HTML record that can be opened without a notebook:
+The ``selected`` mode requires at least one selection. Image exports are
+organised by step and parameter combination.
+
+To create a standalone HTML report containing the gallery and selections:
 
 .. code-block:: python
 
    comparison.export_report("comparison_report.html")
 
-7. Apply and run the pipeline
------------------------------
+The HTML report can be shared with collaborators who do not use Jupyter.
+Report export currently requires a local file path.
 
-``select()`` records choices but does not change processing parameters.
-Apply them explicitly:
+7. Apply the parameters
+-----------------------
+
+After reviewing the results, apply your selections to the in-memory pipeline
+configuration:
 
 .. code-block:: python
 
    comparison.apply()
-   pipeline.run()
 
-Applying selections updates the in-memory pipeline configuration and clears
-cached results from the earliest changed step. It does not itself process the
-full dataset.
+This updates the selected step parameters and invalidates cached images from
+the earliest modified step. It does not itself process the full dataset.
 
-Export the updated configuration when the choice should be reproducible:
+To retain the updated configuration and run the full pipeline:
 
 .. code-block:: python
 
    pipeline.export_config("selected_parameters.yml")
+   pipeline.run()
 
-Using the dashboard
--------------------
+Exporting the configuration helps make the chosen processing settings
+reproducible.
 
-Launch the dashboard with ``paidiverpy --gui`` and open the **Comparison**
-settings in the pipeline builder. Add target steps and grids, then use the
-**Comparison** tab to run them. The tab displays progress and candidate
-images, lets you select and apply candidates, and provides controls for image
-and HTML report export.
+Alternative: command-line workflow
+----------------------------------
+
+You can run the configured comparison without writing a Python script:
+
+.. code-block:: console
+
+   paidiverpy -c comparison.yml --compare
+
+To change the exported image format and generate an HTML report:
+
+.. code-block:: console
+
+   paidiverpy -c comparison.yml --compare \
+       --output-format tiff \
+       --report comparison_report.html
+
+See :doc:`../../cli_docker` for the complete CLI reference.
+
+Alternative: graphical interface
+--------------------------------
+
+Launch the dashboard with:
+
+.. code-block:: console
+
+   paidiverpy --gui
+
+Use the **Comparison** settings in the pipeline builder to configure target
+steps and parameter grids. The **Comparison** tab can run comparisons, display
+candidate images, select and apply results, and export images and HTML reports.
 
 Troubleshooting
 ---------------
 
-``Comparison step ... does not exist``
-   Check the configured step name or use its zero-based index.
+**A comparison step cannot be found**
+   Verify the step name in the ordinary ``steps`` configuration, or use its
+   zero-based pipeline index.
 
-``... is ambiguous; use its index``
-   More than one pipeline step has that name. Use the desired step index.
+**A step name is ambiguous**
+   Multiple steps have the same name. Identify the intended step by index.
 
-``Unknown parameters``
-   A grid key is not supported by the target step's configured mode.
+**Unknown parameters**
+   The parameter grid contains a name unsupported by the target processing
+   mode. Check the mode's parameter definitions.
 
-``failed and cannot be selected``
-   Inspect that combination's error and parameters. Choose a successful
-   candidate or correct the invalid values and rerun the comparison.
+**A candidate failed**
+   Inspect its error and parameter values. Choose another successful candidate
+   or correct the grid and rerun the comparison.
 
-``pipeline structure or step modes changed``
-   The comparison no longer matches the pipeline. Run a new comparison before
-   applying selections.
+**The pipeline structure or step modes changed**
+   The previous comparison is no longer applicable. Create a new comparison
+   before applying selections.
 
-The complete executable example is available in
-`parameter_comparison.ipynb <https://github.com/paidiver/paidiverpy/blob/main/examples/example_notebooks/parameter_comparison.ipynb>`_.
+**The comparison is slow**
+   Begin with one or two representative images and a small number of values
+   per parameter. The number of combinations within a step is the product of
+   the lengths of its parameter lists.
 
+Further reading
+---------------
+
+See :ref:`parameter_comparison` for the full feature reference and the
+`example notebook <https://github.com/paidiver/paidiverpy/blob/253-implement-parameter-grid-search-and-visual-comparison-of-processing-results/examples/example_notebooks/parameter_comparison.ipynb>`_
+for an interactive workflow.

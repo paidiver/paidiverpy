@@ -3,31 +3,21 @@
 Parameter comparison
 ====================
 
-In some pipelines, the best parameter values for a step are not known in advance.
-Paidiverpy can evaluate several parameter combinations on a small, representative set of
-images before those parameters are used for a complete pipeline run.
-The comparison does not modify the source pipeline. And when the comparison is complete,
-the user can select one successful candidate for each step and apply those parameters to
-the pipeline configuration.
+Paidiverpy can evaluate different processing parameters on a representative
+subset of images before running the full pipeline. Results can be inspected
+visually, exported, and selectively applied to the pipeline configuration.
 
-Paidiverpy always compares each target step independently using the output that the normal
-pipeline would provide to that step. Selections from one comparison grid are not fed into
-another grid, and grids on different steps are not combined into one large Cartesian
-product.
+Each target step is compared independently. The input to each comparison is
+the image output that the normal pipeline would provide to that step; selected
+candidates from upstream grids do not feed downstream grids.
 
-For example, with ``raw -> blur -> sharpen``:
-
-* the blur candidates receive the raw images;
-* the normal configured blur runs once to provide input to sharpen; and
-* the sharpen candidates receive that normal blur output.
-
-See :ref:`guide_parameter_comparison` for a complete walkthrough.
+For a complete walkthrough, see :ref:`guide_parameter_comparison`.
 
 Configuration
 -------------
 
-Add one ``parameter_comparisons`` object beside ``general`` and ``steps`` in
-the YAML configuration:
+Define ``parameter_comparisons`` alongside ``general`` and ``steps`` in your
+pipeline YAML file:
 
 .. code-block:: yaml
 
@@ -42,7 +32,6 @@ the YAML configuration:
          mode: gaussian_blur
          params:
            sigma: 1.0
-
      - colour:
          name: sharpen
          mode: sharpen
@@ -58,30 +47,25 @@ the YAML configuration:
        - step: blur
          param_grid:
            sigma: [0.5, 1.0, 1.5]
-
        - step: sharpen
          param_grid:
            alpha: [1.0, 1.5, 2.0]
            beta: [-0.5, 0.0]
 
-``parameter_comparisons`` accepts the following fields:
-
 ``name``
-   A non-empty name used in displays and default export paths.
+   Optional comparison name used in displays and default export paths.
+   The default is ``parameter_comparison``.
 
 ``images``
-   The images evaluated by every grid. Use at most one of ``first``,
-   ``indices``, or ``filenames``.
+   Image selection shared by all target grids. Choose at most one of
+   ``first``, ``indices`` or ``filenames``.
 
 ``steps``
-   A non-empty list of target steps and their parameter grids. A target can be
-   identified by its unique name or zero-based pipeline index. Names are
-   easier to read. Use an index when a name occurs more than once.
+   Non-empty list of target steps. Each entry identifies a pipeline step by
+   unique name or zero-based index and supplies a ``param_grid``.
 
 Image selection
 ~~~~~~~~~~~~~~~
-
-Choose representative images with one of these mutually exclusive forms:
 
 .. code-block:: yaml
 
@@ -98,15 +82,14 @@ Choose representative images with one of these mutually exclusive forms:
    images:
      filenames: [image_001.jpg, image_010.jpg]
 
-Repeated filenames or indices are evaluated once. Missing filenames,
-out-of-range indices, and requests for more images than are available are
-reported before candidate processing begins.
+Repeated indices or filenames are evaluated once. Missing filenames,
+out-of-range indices, and requests exceeding the available image count are
+reported before candidate processing.
 
 Parameter grids
 ~~~~~~~~~~~~~~~
 
-Values within one target step form a Cartesian product. This grid produces six
-combinations:
+The values within a target step form a Cartesian product:
 
 .. code-block:: yaml
 
@@ -114,14 +97,12 @@ combinations:
      alpha: [1.0, 1.5, 2.0]
      beta: [-0.5, 0.0]
 
-Every parameter name must be accepted by the configured mode. Empty grids and
-empty value lists are invalid. Start with a small grid and one or two images,
-then expand it only when the initial candidates are useful.
+This produces six candidates for that step. Separate target steps do not form
+a combined Cartesian product. Parameter names must be supported by the
+configured processing mode; empty grids and empty value lists are invalid.
 
 Python API
 ----------
-
-Run the comparison defined in the configuration:
 
 .. code-block:: python
 
@@ -130,9 +111,8 @@ Run the comparison defined in the configuration:
    pipeline = Pipeline(config_file_path="comparison.yml")
    comparison = pipeline.compare_parameters()
 
-In a Jupyter notebook, evaluating ``comparison`` displays the original input
-and candidate images. The structured results remain available outside a
-notebook:
+In a Jupyter notebook, evaluate ``comparison`` as the final expression in a
+cell to display the comparison gallery. Structured results are also available:
 
 .. code-block:: python
 
@@ -141,15 +121,12 @@ notebook:
    comparison.summary
    comparison.get_parameters("blur", 0)
 
-Each step result contains its original input and a tuple of combinations. A
-combination records its identifier, validated parameters, duration, generated
-images, and any error. A failed combination remains visible for diagnosis but
-cannot be selected.
+Each combination records its identifier, validated parameters, duration,
+output images and any error. Failed candidates remain visible for diagnosis
+but cannot be selected.
 
-Selection and application
-~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Select one successful combination for each step you want to change:
+Selecting and applying candidates
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: python
 
@@ -157,18 +134,17 @@ Select one successful combination for each step you want to change:
    comparison.select("sharpen", 2)
    comparison.selected_params_
 
-Selection does not modify the pipeline. Apply the choices explicitly and then
-run the pipeline:
+Selection does not modify the pipeline. To update its configuration:
 
 .. code-block:: python
 
    comparison.apply()
+   pipeline.export_config("selected_parameters.yml")
    pipeline.run()
 
-``apply()`` updates the configuration and invalidates cached images from the
-earliest modified step. It rejects the operation if no candidate is selected
-or if the pipeline structure or target modes changed after the comparison was
-created.
+``apply()`` updates the selected parameters and invalidates cached images
+from the earliest changed step. It rejects application without a selection,
+or when the pipeline structure or target modes have changed since comparison.
 
 Exporting results
 -----------------
@@ -183,11 +159,11 @@ Export all successful candidate images at full resolution:
        combinations="all",
    )
 
-The output is grouped by step and combination. To export only choices made
-with ``select()``, use ``combinations="selected"``. At least one selection is
-required for that mode.
+Use ``combinations="selected"`` to export only selected candidates; this
+requires at least one selection. Output images are grouped by step and
+combination.
 
-Create a portable HTML report containing the gallery and selections:
+Generate a standalone HTML report:
 
 .. code-block:: python
 
@@ -196,37 +172,35 @@ Create a portable HTML report containing the gallery and selections:
 HTML reports currently require a local path. Image exports use the same image
 saving facilities as :class:`~paidiverpy.images_layer.ImagesLayer`.
 
-Command line
-------------
+Command-line interface
+----------------------
 
-Run and export the configured comparison from the command line:
-
-.. code-block:: bash
+.. code-block:: console
 
    paidiverpy -c comparison.yml --compare
 
-Comparison images use the same ``general.output_path`` and default ``png``
-format as normal pipeline image exports. Use the shared ``--output-format``
-option to choose another format. Add the shared ``--report`` option when an
-HTML report is required:
+The CLI uses ``general.output_path`` and exports images as PNG by default.
+Use ``--output-format`` to choose another image format. To export an HTML
+report, add ``--report``:
 
-.. code-block:: bash
+.. code-block:: console
 
    paidiverpy -c comparison.yml --compare \
-     --output-format tiff \
-     --report comparison_report.html
+       --output-format tiff \
+       --report comparison_report.html
 
 Passing ``--report`` without a path writes ``comparison_report.html`` below
 the configured output directory. Without ``--report``, no report is created.
-See :doc:`cli_docker` for the complete CLI reference.
+See :doc:`cli_docker` for additional CLI options.
 
-Current constraints
+Current limitations
 -------------------
 
 * Colour and convert steps can currently be comparison targets.
 * The raw image-loading step cannot be compared.
-* A name that occurs more than once must be replaced by the pipeline index.
-* Each target is independent; selected upstream candidates do not affect a
-  downstream comparison.
-* A failure in one candidate is retained in the result and does not discard
-  successful candidates.
+* Duplicate step names must be disambiguated using pipeline indices.
+* Comparisons are independent across target steps.
+* Failed candidates are retained in results, without discarding successful
+  candidates.
+
+For a practical example, see :ref:`guide_parameter_comparison`.

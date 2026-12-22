@@ -33,7 +33,7 @@ Module Contents
 
 .. py:function:: metadata_repr(metadata: paidiverpy.metadata_parser.MetadataParser) -> str
 
-
+   
    Represents metadata as an HTML string.
 
    :param metadata: The metadata object to represent.
@@ -61,7 +61,7 @@ Module Contents
 
 .. py:function:: pipeline_repr(pipeline: paidiverpy.Paidiverpy) -> str
 
-
+   
    Generate HTML representation of the pipeline.
 
    :param pipeline: The pipeline instance to represent.
@@ -89,7 +89,7 @@ Module Contents
 
 .. py:function:: config_repr(config: paidiverpy.config.configuration.Configuration) -> str
 
-
+   
    Generate HTML representation of the config.
 
    :param config: The configuration instance to represent.
@@ -117,7 +117,7 @@ Module Contents
 
 .. py:function:: list_repr(items: list[paidiverpy.utils.base_model.BaseModel], main_key: str) -> str
 
-
+   
    Generate HTML representation of a list of Base Model.
 
    :param items: The list to represent.
@@ -147,7 +147,7 @@ Module Contents
 
 .. py:function:: images_repr(images: paidiverpy.images_layer.ImagesLayer, max_images: int = 12, image_number: int | None = None, html: bool = False) -> str | IPython.display.HTML
 
-
+   
    Generate the HTML representation of the object.
 
    :param images: The ImagesLayer object to represent.
@@ -181,7 +181,7 @@ Module Contents
 
 .. py:function:: parameter_comparison_repr(comparison: src.paidiverpy.pipeline.parameter_comparison.parameter_comparison.ParameterComparisonResult, html: bool = False) -> str | IPython.display.HTML
 
-
+   
    Render original and candidate images from a parameter comparison.
 
    :param comparison: Completed parameter comparison.
@@ -208,7 +208,7 @@ Module Contents
 
 .. py:function:: generate_single_image_html(image_array: numpy.ndarray[Any, Any] | dask.array.core.Array | None, height: int, width: int, filename: str, step_index: int, image_index: int, size: tuple[int, int] | None, random_id: str) -> str
 
-
+   
    Generate HTML for a single image.
 
    :param image_array: The image array
@@ -250,7 +250,7 @@ Module Contents
 
 .. py:function:: numpy_array_to_base64(image_array: numpy.ndarray[Any, Any] | dask.array.core.Array, size: tuple[int, int] | None) -> str
 
-
+   
    Convert a numpy array to a base64 image.
 
    :param image_array: The image array
@@ -280,7 +280,7 @@ Module Contents
 
 .. py:function:: numpy_array_to_image_bytes(image_array: numpy.ndarray[Any, Any] | dask.array.core.Array, size: tuple[int, int] | None = None) -> tuple[bytes, str]
 
-
+   
    Convert an image array into encoded preview bytes.
 
    This is the renderer shared by notebook/Panel HTML and the web dashboard.
@@ -310,7 +310,7 @@ Module Contents
 
 .. py:function:: style_json_yaml(value: Any) -> str
 
-
+   
    Style the value based on its type.
 
    :param value: The value to style.
