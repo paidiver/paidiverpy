@@ -276,7 +276,7 @@ def _write_comparison_previews(comparison, preview_dir: Path) -> dict[str, objec
                 "combinations": combinations,
             }
         )
-    result = {"name": comparison.name, "strategy": comparison.strategy, "steps": steps}
+    result = {"name": comparison.name, "steps": steps}
     (preview_dir / "comparison.json").write_text(json.dumps(result), encoding="utf-8")
     return result
 

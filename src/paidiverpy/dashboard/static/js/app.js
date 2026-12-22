@@ -466,7 +466,6 @@ function setupComparisons() {
     if (state.config.parameter_comparisons) return;
     state.config.parameter_comparisons = {
       name: "parameter_comparison",
-      strategy: "independent",
       images: { first: 1 },
       steps: step ? [{ step: step.data.name, param_grid: {} }] : [],
     };

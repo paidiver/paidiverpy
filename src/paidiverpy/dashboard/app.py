@@ -330,7 +330,6 @@ def demo(demo_id: str) -> dict[str, Any]:
             ],
             "parameter_comparisons": {
                 "name": "processing_comparison",
-                "strategy": "independent",
                 "images": {"first": 1},
                 "steps": [
                     {"step": "Gaussian blur", "param_grid": {"sigma": [0.5, 1.0, 1.5]}},

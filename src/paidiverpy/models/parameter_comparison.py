@@ -1,7 +1,6 @@
 """Configuration models for parameter comparisons."""
 
 from typing import Any
-from typing import Literal
 from pydantic import Field
 from pydantic import model_validator
 from paidiverpy.utils.base_model import BaseModel
@@ -52,7 +51,9 @@ class ParameterComparisonStep(BaseModel):
 class ParameterComparisonConfig(BaseModel):
     """Configuration for an independent parameter comparison."""
 
-    name: str = Field(min_length=1, description="Unique comparison name")
-    strategy: Literal["independent"] = Field("independent", description="Comparison strategy")
+    name: str = Field(
+        default="parameter_comparison",
+        description="Name of the parameter comparison",
+    )
     images: ComparisonImageSelection = Field(default_factory=ComparisonImageSelection)
     steps: list[ParameterComparisonStep] = Field(min_length=1, description="Steps to compare")

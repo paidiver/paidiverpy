@@ -1283,13 +1283,6 @@
                     "title": "Name",
                     "type": "string"
                 },
-                "strategy": {
-                    "const": "independent",
-                    "default": "independent",
-                    "description": "Comparison strategy",
-                    "title": "Strategy",
-                    "type": "string"
-                },
                 "images": {
                     "$ref": "#/$defs/ComparisonImageSelection"
                 },
@@ -1304,7 +1297,6 @@
                 }
             },
             "required": [
-                "name",
                 "steps"
             ],
             "title": "ParameterComparisonConfig",

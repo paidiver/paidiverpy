@@ -116,7 +116,6 @@ object contains its own list of target steps:
 
    parameter_comparisons:
      name: processing_comparison
-     strategy: independent
      images:
        first: 1
      steps:

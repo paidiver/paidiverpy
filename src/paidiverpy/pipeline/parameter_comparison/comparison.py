@@ -62,7 +62,6 @@ class ParameterComparison:
 
             result = ParameterComparisonResult(
                 name=self.config.name,
-                strategy=self.config.strategy,
                 steps=tuple(results),
                 pipeline=self.pipeline,
                 _pipeline_signature=ParameterComparisonResult.pipeline_signature(self.pipeline),

@@ -49,7 +49,6 @@ quick and makes large grids easier to diagnose:
 
    parameter_comparisons:
      name: processing_comparison
-     strategy: independent
      images:
        first: 1
      steps: []
@@ -75,7 +74,6 @@ Complete the comparison with a few values around the normal configuration:
 
    parameter_comparisons:
      name: processing_comparison
-     strategy: independent
      images:
        first: 1
      steps:

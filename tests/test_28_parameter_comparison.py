@@ -150,7 +150,6 @@ def test_compare_parameters_runs_multiple_independent_steps_without_mutating_pip
     result = pipeline.compare_parameters()
 
     assert result.name == "processing_comparison"
-    assert result.strategy == "independent"
     assert [step.step_name for step in result.results_] == ["blur", "sharpen"]
     assert [len(step.combinations) for step in result.steps] == [2, 2]
     assert all(candidate.succeeded for step in result.steps for candidate in step.combinations)
@@ -335,7 +334,6 @@ def test_comparison_result_summary_and_failed_candidate_validation() -> None:
     step = StepComparisonResult(1, "blur", "colour", original, (successful, failed))
     result = ParameterComparisonResult(
         name="unit comparison",
-        strategy="independent",
         steps=(step,),
         pipeline=pipeline,
         _pipeline_signature=ParameterComparisonResult.pipeline_signature(pipeline),
@@ -364,7 +362,6 @@ def test_comparison_result_helpers_and_ambiguous_steps(tmp_path: Path) -> None:
     second = StepComparisonResult(2, "same", "colour", original, (candidate,))
     result = ParameterComparisonResult(
         name="<> comparison",
-        strategy="independent",
         steps=(first, second),
         pipeline=pipeline,
         _pipeline_signature=ParameterComparisonResult.pipeline_signature(pipeline),

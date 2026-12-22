@@ -54,7 +54,6 @@ class ParameterComparisonResult:
     """Structured, UI-independent results from a parameter comparison."""
 
     name: str
-    strategy: str
     steps: tuple[StepComparisonResult, ...] = field(repr=False)
     pipeline: "Pipeline" = field(repr=False)
     _pipeline_signature: tuple[tuple[str, type, str | None], ...] = field(repr=False)

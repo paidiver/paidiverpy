@@ -32,7 +32,6 @@ def export_comparison_report(comparison: ParameterComparisonResult, output_path:
     """Write a parameter-comparison report including candidates and selections."""
     summary = (
         f"<p><strong>Name:</strong> {escape(comparison.name)}</p>"
-        f"<p><strong>Strategy:</strong> {escape(comparison.strategy)}</p>"
         f"<p><strong>Compared steps:</strong> {len(comparison.steps)}</p>"
     )
     sections = [

@@ -88,7 +88,6 @@ def test_comparison_selection_and_application_update_pipeline_config(tmp_path: P
     )
     result = {
         "name": "processing",
-        "strategy": "independent",
         "steps": [
             {
                 "index": 1,

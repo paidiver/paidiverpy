@@ -3,16 +3,17 @@
 Parameter comparison
 ====================
 
-Parameter comparison evaluates several parameter combinations on a small,
-representative set of images before those parameters are used for a complete
-pipeline run. The comparison does not modify the source pipeline. Parameters
-are copied into the pipeline only when :meth:`~paidiverpy.pipeline.parameter_comparison.result.ParameterComparisonResult.apply`
-is called.
+In some pipelines, the best parameter values for a step are not known in advance.
+Paidiverpy can evaluate several parameter combinations on a small, representative set of
+images before those parameters are used for a complete pipeline run.
+The comparison does not modify the source pipeline. And when the comparison is complete,
+the user can select one successful candidate for each step and apply those parameters to
+the pipeline configuration.
 
-Paidiverpy currently uses the ``independent`` strategy. Each target step is
-compared using the output that the normal pipeline would provide to that step.
-Selections from one comparison grid are not fed into another grid, and grids
-on different steps are not combined into one large Cartesian product.
+Paidiverpy always compares each target step independently using the output that the normal
+pipeline would provide to that step. Selections from one comparison grid are not fed into
+another grid, and grids on different steps are not combined into one large Cartesian
+product.
 
 For example, with ``raw -> blur -> sharpen``:
 
@@ -51,7 +52,6 @@ the YAML configuration:
 
    parameter_comparisons:
      name: processing_comparison
-     strategy: independent
      images:
        first: 2
      steps:
@@ -69,10 +69,6 @@ the YAML configuration:
 ``name``
    A non-empty name used in displays and default export paths.
 
-``strategy``
-   The comparison strategy. The currently supported value is
-   ``independent``.
-
 ``images``
    The images evaluated by every grid. Use at most one of ``first``,
    ``indices``, or ``filenames``.
@@ -80,7 +76,7 @@ the YAML configuration:
 ``steps``
    A non-empty list of target steps and their parameter grids. A target can be
    identified by its unique name or zero-based pipeline index. Names are
-   easier to read; use an index when a name occurs more than once.
+   easier to read. Use an index when a name occurs more than once.
 
 Image selection
 ~~~~~~~~~~~~~~~
@@ -234,4 +230,3 @@ Current constraints
   downstream comparison.
 * A failure in one candidate is retained in the result and does not discard
   successful candidates.
-
