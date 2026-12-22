@@ -2,7 +2,10 @@
 
 import copy
 from pathlib import Path
+from types import SimpleNamespace
+import numpy as np
 import pytest
+import xarray as xr
 from IPython.display import HTML
 from PIL import Image
 from pydantic import ValidationError
@@ -12,12 +15,18 @@ from paidiverpy.models.parameter_comparison import ParameterComparisonConfig
 from paidiverpy.models.parameter_comparison import ParameterComparisonStep
 from paidiverpy.pipeline import ParameterGrid
 from paidiverpy.pipeline import Pipeline
+from paidiverpy.pipeline.parameter_comparison.comparison import ParameterComparison
+from paidiverpy.pipeline.parameter_comparison.result import CombinationResult
+from paidiverpy.pipeline.parameter_comparison.result import ComparisonSummary
+from paidiverpy.pipeline.parameter_comparison.result import ParameterComparisonResult
+from paidiverpy.pipeline.parameter_comparison.result import StepComparisonResult
 
 CONFIG_PATH = "tests/config_files/config_parameter_comparison.yml"
 EXPECTED_COMBINATIONS = 4
 SELECTED_SIGMA = 1.5
 EXPECTED_ALL_EXPORTS = 4
 EXPECTED_SELECTED_EXPORTS = 2
+EXPECTED_SELECTED_IMAGES = 2
 
 
 def test_parameter_grid_is_deterministic_and_indexable() -> None:
@@ -50,6 +59,87 @@ def test_comparison_models_reject_ambiguous_image_selection_and_empty_grid() -> 
         ComparisonImageSelection(filenames=["a.png"], indices=[0])
     with pytest.raises(ValidationError, match="cannot be empty"):
         ParameterComparisonStep(step="sharpen", param_grid={"alpha": []})
+    with pytest.raises(ValidationError, match=r"filenames.*cannot be empty"):
+        ComparisonImageSelection(filenames=[])
+    with pytest.raises(ValidationError, match=r"indices.*cannot be empty"):
+        ComparisonImageSelection(indices=[])
+    with pytest.raises(ValidationError, match=r"param_grid.*cannot be empty"):
+        ParameterComparisonStep(step="sharpen", param_grid={})
+
+
+def test_pipeline_requires_a_parameter_comparison_definition() -> None:
+    """Reject comparison execution when neither the call nor configuration defines one."""
+    pipeline = Pipeline(config_file_path="tests/config_files/config_simple.yml")
+
+    with pytest.raises(ValueError, match="not defined"):
+        pipeline.compare_parameters()
+
+
+def test_comparison_target_resolution_validation() -> None:
+    """Validate indexed, duplicate, ambiguous, and unsupported comparison targets."""
+    pipeline = Pipeline(config_file_path=CONFIG_PATH)
+
+    outside = ParameterComparisonConfig(name="outside", steps=[{"step": 99, "param_grid": {"alpha": [1.0]}}])
+    with pytest.raises(ValueError, match="outside the pipeline"):
+        ParameterComparison(pipeline, outside)._resolve_targets()  # noqa: SLF001
+
+    duplicate = ParameterComparisonConfig(
+        name="duplicate",
+        steps=[
+            {"step": 1, "param_grid": {"sigma": [1.0]}},
+            {"step": "blur", "param_grid": {"sigma": [2.0]}},
+        ],
+    )
+    with pytest.raises(ValueError, match="listed more than once"):
+        ParameterComparison(pipeline, duplicate)._resolve_targets()  # noqa: SLF001
+
+    ambiguous_pipeline = copy.copy(pipeline)
+    ambiguous_pipeline.steps = copy.deepcopy(pipeline.steps)
+    ambiguous_pipeline.steps[2] = ("blur", *ambiguous_pipeline.steps[2][1:])
+    ambiguous = ParameterComparisonConfig(name="ambiguous", steps=[{"step": "blur", "param_grid": {"sigma": [1.0]}}])
+    with pytest.raises(ValueError, match="ambiguous"):
+        ParameterComparison(ambiguous_pipeline, ambiguous)._resolve_targets()  # noqa: SLF001
+
+    unsupported_pipeline = copy.copy(pipeline)
+    unsupported_pipeline.steps = copy.deepcopy(pipeline.steps)
+    unsupported_pipeline.steps[1] = ("unsupported", SimpleNamespace, {})
+    unsupported = ParameterComparisonConfig(name="unsupported", steps=[{"step": 1, "param_grid": {"value": [1]}}])
+    with pytest.raises(ValueError, match="supports only colour and convert"):
+        ParameterComparison(unsupported_pipeline, unsupported)._resolve_targets()  # noqa: SLF001
+
+
+def test_comparison_limits_and_image_selection_branches() -> None:
+    """Validate output limits and every supported image-selection mechanism."""
+    pipeline = Pipeline(config_file_path=CONFIG_PATH)
+    limited = ParameterComparisonConfig(
+        name="limited",
+        images={"first": 2},
+        max_outputs=1,
+        steps=[{"step": "blur", "param_grid": {"sigma": [1.0]}}],
+    )
+    engine = ParameterComparison(pipeline, limited)
+    with pytest.raises(ValueError, match="max_outputs=1"):
+        engine._validate_limits(engine._resolve_targets())  # noqa: SLF001
+
+    by_indices = ParameterComparisonConfig(
+        name="indices",
+        images={"indices": [0, 0, 1]},
+        steps=[{"step": "blur", "param_grid": {"sigma": [1.0]}}],
+    )
+    assert ParameterComparison(pipeline, by_indices)._requested_image_count() == EXPECTED_SELECTED_IMAGES  # noqa: SLF001
+
+    images = xr.Dataset(
+        {"images": (("filename", "y", "x", "channels"), np.zeros((2, 1, 1, 3), dtype=np.uint8))},
+        coords={"filename": ["a.png", "b.png"]},
+    )
+    selected = engine._select_images(images, ComparisonImageSelection(indices=[1, 1]))  # noqa: SLF001
+    assert selected.filename.values.tolist() == ["b.png"]
+    with pytest.raises(ValueError, match="No images are available"):
+        engine._select_images(xr.Dataset(), ComparisonImageSelection())  # noqa: SLF001
+    with pytest.raises(ValueError, match="outside the available range"):
+        engine._select_images(images, ComparisonImageSelection(indices=[2]))  # noqa: SLF001
+    with pytest.raises(ValueError, match=r"only 2.*available"):
+        engine._select_images(images, ComparisonImageSelection(first=3))  # noqa: SLF001
 
 
 def test_configuration_loads_and_exports_parameter_comparisons() -> None:
@@ -253,3 +343,93 @@ def test_comparison_report_rejects_remote_destination() -> None:
 
     with pytest.raises(ValueError, match="local output path"):
         comparison.export_report("s3://bucket/report.html")
+
+
+def test_comparison_result_summary_and_failed_candidate_validation() -> None:
+    """Summarize candidates and reject failed or missing selections."""
+    pipeline = Pipeline(config_file_path=CONFIG_PATH)
+    original = xr.Dataset(coords={"filename": ["image.png"]})
+    successful = CombinationResult(0, {"sigma": 1.0}, original, 0.1234)
+    failed = CombinationResult(1, {"sigma": 2.0}, None, 0.25, error="processing failed")
+    step = StepComparisonResult(1, "blur", "colour", original, (successful, failed))
+    result = ParameterComparisonResult(
+        name="unit comparison",
+        strategy="independent",
+        steps=(step,),
+        pipeline=pipeline,
+        _pipeline_signature=ParameterComparisonResult.pipeline_signature(pipeline),
+    )
+
+    assert successful.succeeded
+    assert not failed.succeeded
+    assert isinstance(result.summary, ComparisonSummary)
+    assert [item.succeeded for item in result.summary] == [True, False]
+    assert "summary_comparison" in result.summary._repr_html_()
+
+    with pytest.raises(ValueError, match="failed and cannot be selected"):
+        result.select("blur", 1)
+    with pytest.raises(ValueError, match="No combination has been selected"):
+        result.get_parameters("blur")
+    with pytest.raises(ValueError, match="does not exist"):
+        result.get_parameters("blur", 4)
+
+
+def test_comparison_result_helpers_and_ambiguous_steps(tmp_path: Path) -> None:
+    """Cover export path helpers, empty datasets, and ambiguous step names."""
+    pipeline = Pipeline(config_file_path=CONFIG_PATH)
+    original = xr.Dataset(coords={"filename": ["image.png"]})
+    candidate = CombinationResult(0, {"sigma": 1.0}, None, 0.1)
+    first = StepComparisonResult(1, "same", "colour", original, (candidate,))
+    second = StepComparisonResult(2, "same", "colour", original, (candidate,))
+    result = ParameterComparisonResult(
+        name="<> comparison",
+        strategy="independent",
+        steps=(first, second),
+        pipeline=pipeline,
+        _pipeline_signature=ParameterComparisonResult.pipeline_signature(pipeline),
+    )
+
+    with pytest.raises(ValueError, match="ambiguous"):
+        result.get_parameters("same", 0)
+    with pytest.raises(ValueError, match="No generated comparison images"):
+        result.export_images(tmp_path)
+    with pytest.raises(ValueError, match="No generated comparison images"):
+        result._images_layer(None)  # noqa: SLF001
+
+    assert result._image_count(None) == 0  # noqa: SLF001
+    assert result._join_output_path("s3://bucket/root/", "/step", "candidate") == "s3://bucket/root/step/candidate"  # noqa: SLF001
+    assert result._join_output_path(tmp_path, "step") == tmp_path / "step"  # noqa: SLF001
+    assert result._safe_path_part("...") == "comparison"  # noqa: SLF001
+    assert result._safe_path_part("my comparison") == "my_comparison"  # noqa: SLF001
+    assert result._export_root(tmp_path) == tmp_path  # noqa: SLF001
+
+
+def test_comparison_candidate_failure_is_retained(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep an individual processing failure in its combination result."""
+    pipeline = Pipeline(config_file_path=CONFIG_PATH)
+    config = ParameterComparisonConfig(name="failure", steps=[{"step": "blur", "param_grid": {"sigma": [1.0]}}])
+    engine = ParameterComparison(pipeline, config)
+    working = engine._isolated_pipeline()  # noqa: SLF001
+    selected = xr.Dataset(coords={"filename": ["image.png"]})
+    _, step_class, step_params = working.get_steps_params(working.steps[1])
+    engine._completed_combinations = 0  # noqa: SLF001
+    engine._total_combinations = 1  # noqa: SLF001
+    engine._progress_started = 0.0  # noqa: SLF001
+
+    def fail_candidate(*_args: object, **_kwargs: object) -> None:
+        msg = "candidate failed"
+        raise RuntimeError(msg)
+
+    monkeypatch.setattr(engine, "_run_candidate", fail_candidate)
+    compared = engine._compare_step(  # noqa: SLF001
+        working,
+        1,
+        "blur",
+        step_class,
+        step_params,
+        selected,
+        config.steps[0],
+    )
+
+    assert compared.combinations[0].error == "candidate failed"
+    assert compared.combinations[0].images is None

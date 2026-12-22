@@ -2,6 +2,7 @@
 
 import math
 from collections.abc import Iterator
+from itertools import islice
 from itertools import product
 from typing import Any
 
@@ -40,7 +41,4 @@ class ParameterGrid:
             index += len(self)
         if index < 0 or index >= len(self):
             raise IndexError(index)
-        for current, combination in enumerate(self):
-            if current == index:
-                return combination
-        raise IndexError(index)
+        return next(islice(self, index, None))

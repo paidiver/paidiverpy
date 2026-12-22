@@ -263,6 +263,35 @@ def test_install_packages_normalises_requirements():
         "pillow>=10",
         "scikit-learn~=1.5",
     ]
+    assert install_utils._normalise_dependencies(None) == []  # noqa: SLF001
+    assert install_utils._normalise_dependencies(["", "  ", "numpy"]) == ["numpy"]  # noqa: SLF001
+
+    with pytest.raises(TypeError, match="Dependencies must be"):
+        install_utils._normalise_dependencies(42)  # type: ignore[arg-type]  # noqa: SLF001
+    with pytest.raises(TypeError, match="must be a string"):
+        install_utils._normalise_dependencies(["numpy", 42])  # type: ignore[list-item]  # noqa: SLF001
+    with pytest.raises(ValueError, match="Invalid package requirement"):
+        install_utils._normalise_dependencies(["bad;name"])  # noqa: SLF001
+
+
+def test_install_packages_normalises_requirement_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Normalize requirement paths for local and container execution."""
+    requirements_file = tmp_path / "requirements.txt"
+    monkeypatch.setattr(install_utils, "is_running_in_docker", lambda: False)
+
+    assert install_utils._normalise_dependency_paths(None) == []  # noqa: SLF001
+    assert install_utils._normalise_dependency_paths(requirements_file) == [requirements_file]  # noqa: SLF001
+    assert install_utils._normalise_dependency_paths([requirements_file, "other.txt"]) == [  # noqa: SLF001
+        requirements_file,
+        Path("other.txt"),
+    ]
+    with pytest.raises(TypeError, match="Requirements paths must be"):
+        install_utils._normalise_dependency_paths(42)  # type: ignore[arg-type]  # noqa: SLF001
+
+    monkeypatch.setattr(install_utils, "is_running_in_docker", lambda: True)
+    assert install_utils._normalise_dependency_paths(requirements_file) == [  # noqa: SLF001
+        Path("/app/custom_algorithms/requirements.txt"),
+    ]
 
 
 def test_install_packages_passes_requirements_and_files_to_pip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -297,6 +326,15 @@ def test_install_packages_requires_pip_only_when_dependencies_are_declared(monke
 
     with pytest.raises(ModuleNotFoundError, match="requires pip"):
         install_utils.check_and_install_dependencies("scikit-learn", None)
+
+
+def test_install_packages_rejects_missing_requirements_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Reject a missing requirements file before invoking pip."""
+    monkeypatch.setattr(install_utils, "find_spec", lambda _name: object())
+    monkeypatch.setattr(install_utils, "is_running_in_docker", lambda: False)
+
+    with pytest.raises(FileNotFoundError, match="Requirements file not found"):
+        install_utils.check_and_install_dependencies(None, tmp_path / "missing.txt")
 
 
 def test_install_packages_rejects_invalid_requirement():

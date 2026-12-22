@@ -15,7 +15,7 @@ from paidiverpy.pipeline.events import RunEvent
 from paidiverpy.utils import formating_html
 from paidiverpy.utils.base_model import BaseModel
 
-if TYPE_CHECKING:
+if TYPE_CHECKING:  # pragma: no cover
     from IPython.display import HTML
     from paidiverpy.pipeline.pipeline import Pipeline
 
@@ -77,7 +77,7 @@ class ParameterComparisonResult:
         summaries = []
         for step_result in self.results_:
             for candidate in step_result.combinations:
-                summaries.extend(
+                summaries.append(  # noqa: PERF401 - one model is produced per candidate
                     SummaryResult(
                         step=step_result.step_name,
                         combination=candidate.combination_id,

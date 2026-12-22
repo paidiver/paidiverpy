@@ -18,7 +18,7 @@ from paidiverpy.utils.data import NUM_CHANNELS_RGBA
 from paidiverpy.utils.data import NUM_DIMENSIONS
 from paidiverpy.utils.data import NUM_DIMENSIONS_GREY
 
-if TYPE_CHECKING:
+if TYPE_CHECKING:  # pragma: no cover
     import xarray as xr
     from src.paidiverpy.pipeline.parameter_comparison.parameter_comparison import ParameterComparisonResult
     from paidiverpy import Paidiverpy
@@ -392,7 +392,7 @@ def _comparison_image_card(
 
 
 def generate_single_image_html(
-    image_array: np.ndarray[Any, Any] | da.core.Array,
+    image_array: np.ndarray[Any, Any] | da.core.Array | None,
     height: int,
     width: int,
     filename: str,
@@ -416,7 +416,6 @@ def generate_single_image_html(
     Returns:
         str: The HTML for the image
     """
-    image_array = image_array[:height, :width, :]
     image_id = f"image-{random_id}-{step_index}-{image_index}"
     html = f"""
         <div>
@@ -426,6 +425,7 @@ def generate_single_image_html(
             </p>
         """
     if image_array is not None:
+        image_array = image_array[:height, :width, :]
         html += f"""
             <img id='{image_id}'
                 src='{numpy_array_to_base64(image_array, size)}'
@@ -536,11 +536,11 @@ def _json_to_html(data: dict[str, Any] | list[Any]) -> str:
     return f'<pre class="ppy-json-block">{render(data)}</pre>'
 
 
-def _yaml_to_html(data: dict[str, Any] | list[Any]) -> str:
+def _yaml_to_html(data: object) -> str:
     """Convert dict or list data to styled YAML in HTML.
 
     Args:
-        data (dict | list): The data to convert.
+        data: The data to convert.
 
     Returns:
         str: The HTML representation of the YAML data.
@@ -588,10 +588,10 @@ def style_json_yaml(value: Any) -> str:  # noqa: ANN401
     """
     if isinstance(value, str):
         output = f'<span class="ppy-json-string">"{escape(value)}"</span>'
-    elif isinstance(value, int | float):
-        output = f'<span class="ppy-json-number">{value}</span>'
     elif isinstance(value, bool):
         output = f'<span class="ppy-json-bool">{str(value).lower()}</span>'
+    elif isinstance(value, int | float):
+        output = f'<span class="ppy-json-number">{value}</span>'
     elif value is None:
         output = '<span class="ppy-json-null">null</span>'
     elif isinstance(value, pd.Series):

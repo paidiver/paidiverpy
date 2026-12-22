@@ -22,7 +22,7 @@ from paidiverpy.pipeline.parameter_comparison.result import ComparisonSummary
 from paidiverpy.pipeline.parameter_comparison.result import ParameterComparisonResult
 from paidiverpy.pipeline.parameter_comparison.result import StepComparisonResult
 
-if TYPE_CHECKING:
+if TYPE_CHECKING:  # pragma: no cover
     from paidiverpy.pipeline.pipeline import Pipeline
 
 SUPPORTED_TARGETS = {
