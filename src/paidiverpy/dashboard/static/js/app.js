@@ -408,7 +408,9 @@ function eligibleComparisonSteps() {
       data: Object.values(item)[0],
     }))
     .filter((item) => ["colour", "convert", "library", "custom"].includes(item.category))
-    .filter((item) => item.category !== "custom" || (item.data.processing_type ?? "image") === "image");
+    .filter(
+      (item) => item.category !== "custom" || (item.data.processing_type ?? "image") === "image",
+    );
 }
 function renderComparisons() {
   const comparison = state.config.parameter_comparisons,
@@ -477,7 +479,10 @@ function renderComparisons() {
     }
     $(".add-comparison-target", card).onclick = () => {
       const step = eligibleComparisonSteps()[0];
-      if (!step) return toast("Add a colour, convert, library, or image custom step before creating a comparison");
+      if (!step)
+        return toast(
+          "Add a colour, convert, library, or image custom step before creating a comparison",
+        );
       comparison.steps ??= [];
       comparison.steps.push({ step: step.data.name, param_grid: {} });
       changed();
