@@ -22,6 +22,7 @@ from paidiverpy.pipeline.parameter_comparison.result import ParameterComparisonR
 from paidiverpy.pipeline.parameter_comparison.result import StepComparisonResult
 
 CONFIG_PATH = "tests/config_files/config_parameter_comparison.yml"
+DYNAMIC_CONFIG_PATH = "tests/config_files/config_parameter_comparison_dynamic.yml"
 EXPECTED_COMBINATIONS = 4
 SELECTED_SIGMA = 1.5
 EXPECTED_ALL_EXPORTS = 4
@@ -103,8 +104,38 @@ def test_comparison_target_resolution_validation() -> None:
     unsupported_pipeline.steps = copy.deepcopy(pipeline.steps)
     unsupported_pipeline.steps[1] = ("unsupported", SimpleNamespace, {})
     unsupported = ParameterComparisonConfig(name="unsupported", steps=[{"step": 1, "param_grid": {"value": [1]}}])
-    with pytest.raises(ValueError, match="supports only colour and convert"):
+    with pytest.raises(ValueError, match="does not support"):
         ParameterComparison(unsupported_pipeline, unsupported)._resolve_targets()  # noqa: SLF001
+
+
+def test_compare_parameters_supports_library_and_image_custom_steps(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Compare dynamic library and custom parameters and apply selected values."""
+    dependency_calls = []
+    monkeypatch.setattr(
+        "paidiverpy.pipeline.pipeline.check_and_install_dependencies",
+        lambda dependencies, dependencies_path: dependency_calls.append((dependencies, dependencies_path)),
+    )
+    pipeline = Pipeline(config_file_path=DYNAMIC_CONFIG_PATH)
+
+    comparison = pipeline.compare_parameters()
+
+    assert [step.step_name for step in comparison.steps] == ["library_blur", "min_max_data"]
+    assert [len(step.combinations) for step in comparison.steps] == [2, 2]
+    assert all(candidate.succeeded for step in comparison.steps for candidate in step.combinations)
+    assert dependency_calls == [([], [])]
+
+    comparison.select("library_blur", 1).select("min_max_data", 1).apply()
+    assert pipeline.steps[1][2]["params"]["sigmaX"] == SELECTED_SIGMA
+    assert pipeline.steps[2][2]["params"]["feature_range"] == "(-1, 1)"
+
+
+def test_comparison_rejects_dataset_custom_steps() -> None:
+    """Reject dataset transforms whose output cannot retain selected-image alignment."""
+    pipeline = Pipeline(config_file_path="tests/config_files/custom_layer/config_custom_algorithm_dataset.yml")
+    config = ParameterComparisonConfig(name="dataset", steps=[{"step": 2, "param_grid": {"feature_range": ["(0, 1)"]}}])
+
+    with pytest.raises(ValueError, match="Dataset custom steps cannot be compared"):
+        pipeline.compare_parameters(config)
 
 
 def test_comparison_image_selection_branches() -> None:
@@ -247,7 +278,17 @@ def test_comparison_selection_and_apply_validation() -> None:
 
     comparison.select("blur", 0)
     pipeline.steps[1][2]["mode"] = "sharpen"
-    with pytest.raises(ValueError, match="structure or step modes changed"):
+    with pytest.raises(ValueError, match="structure or target implementation changed"):
+        comparison.apply()
+
+
+def test_comparison_apply_detects_changed_library_implementation() -> None:
+    """Do not apply stale parameters after a dynamic target is reconfigured."""
+    pipeline = Pipeline(config_file_path=DYNAMIC_CONFIG_PATH)
+    comparison = pipeline.compare_parameters().select("library_blur", 0)
+    pipeline.steps[1][2]["function"] = "medianBlur"
+
+    with pytest.raises(ValueError, match="target implementation changed"):
         comparison.apply()
 
 

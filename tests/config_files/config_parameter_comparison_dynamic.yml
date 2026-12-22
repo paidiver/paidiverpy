@@ -1,0 +1,34 @@
+general:
+  sample_data: "plankton_csv"
+  output_path: "./output"
+  n_jobs: 1
+
+steps:
+  - library:
+      name: "library_blur"
+      library: "opencv"
+      function: "GaussianBlur"
+      params:
+        ksize:
+          $tuple: [3, 3]
+        sigmaX: 1.0
+
+  - custom:
+      name: "min_max_data"
+      file_path: "example"
+      class_name: "MyCustomClass"
+      processing_type: "image"
+      params:
+        feature_range: "(0, 1)"
+
+parameter_comparisons:
+  name: "dynamic_comparison"
+  images:
+    first: 1
+  steps:
+    - step: "library_blur"
+      param_grid:
+        sigmaX: [0.5, 1.5]
+    - step: "min_max_data"
+      param_grid:
+        feature_range: ["(0, 1)", "(-1, 1)"]

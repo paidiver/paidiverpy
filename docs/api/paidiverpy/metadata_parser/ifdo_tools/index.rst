@@ -19,6 +19,7 @@ Functions
    paidiverpy.metadata_parser.ifdo_tools.validate_ifdo
    paidiverpy.metadata_parser.ifdo_tools.load_json_schema
    paidiverpy.metadata_parser.ifdo_tools.convert_to_ifdo
+   paidiverpy.metadata_parser.ifdo_tools.ensure_ifdo_identifiers
    paidiverpy.metadata_parser.ifdo_tools.parse_ifdo_items
    paidiverpy.metadata_parser.ifdo_tools.parse_ifdo_header
    paidiverpy.metadata_parser.ifdo_tools.map_fields_to_ifdo
@@ -103,6 +104,35 @@ Module Contents
    :type metadata: pd.DataFrame
    :param output_path: Path to save the converted metadata.
    :type output_path: str
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+   ..
+       !! processed by numpydoc !!
+
+.. py:function:: ensure_ifdo_identifiers(dataset_metadata: dict[str, Any], metadata: pandas.DataFrame) -> None
+
+   
+   Create missing iFDO identifiers once and preserve them in the metadata.
+
+   Existing valid UUIDs are retained. Missing or invalid image UUIDs are
+   generated deterministically from the image-set UUID and filename so that
+   repeated exports produce identical identifiers.
+
+   :param dataset_metadata: Image-set metadata updated in place.
+   :param metadata: Per-image metadata updated in place.
 
 
 

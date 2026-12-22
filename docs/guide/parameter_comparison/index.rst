@@ -95,6 +95,11 @@ filenames:
 Use only one of ``first``, ``indices`` or ``filenames``. A small but diverse
 sample is usually more informative than a large number of similar images.
 
+The same structure works for ``library`` steps and custom algorithms with
+``processing_type: image``: grid keys vary values in the target step's
+``params`` mapping. Dataset custom algorithms are not comparison targets
+because their output may no longer align one-to-one with the selected images.
+
 3. Run the comparison
 ---------------------
 

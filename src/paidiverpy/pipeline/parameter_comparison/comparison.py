@@ -8,9 +8,12 @@ import xarray as xr
 from pydantic import BaseModel
 from paidiverpy.colour_layer import ColourLayer
 from paidiverpy.convert_layer import ConvertLayer
+from paidiverpy.custom_layer import CustomLayer
 from paidiverpy.images_layer import ImagesLayer
+from paidiverpy.library_layer import LibraryLayer
 from paidiverpy.models.colour_params import COLOUR_LAYER_METHODS
 from paidiverpy.models.convert_params import CONVERT_LAYER_METHODS
+from paidiverpy.models.custom_params import CustomParams
 from paidiverpy.models.parameter_comparison import ComparisonImageSelection
 from paidiverpy.models.parameter_comparison import ParameterComparisonConfig
 from paidiverpy.models.parameter_comparison import ParameterComparisonStep
@@ -28,6 +31,8 @@ if TYPE_CHECKING:  # pragma: no cover
 SUPPORTED_TARGETS = {
     ColourLayer: COLOUR_LAYER_METHODS,
     ConvertLayer: CONVERT_LAYER_METHODS,
+    LibraryLayer: None,
+    CustomLayer: None,
 }
 
 
@@ -45,6 +50,8 @@ class ParameterComparison:
         self.pipeline.emit_event(RunEvent(type="comparison_started", phase="parameter_comparison", message=self.config.name))
         try:
             targets = self._resolve_targets()
+            if any(step[1] is CustomLayer for step in self.pipeline.steps[: max(targets) + 1]):
+                self.pipeline.prepare_custom_dependencies()
             self._total_combinations = sum(len(ParameterGrid(definition.param_grid)) for definition in targets.values())
             self._completed_combinations = 0
             self._progress_started = perf_counter()
@@ -131,7 +138,11 @@ class ParameterComparison:
                 raise ValueError(msg)
             step_class = self.pipeline.steps[index][1]
             if step_class not in SUPPORTED_TARGETS:
-                msg = f"Parameter comparison currently supports only colour and convert steps, not {step_class.__name__}"
+                msg = f"Parameter comparison does not support {step_class.__name__} steps"
+                raise ValueError(msg)
+            step_params = self.pipeline.get_steps_params(self.pipeline.steps[index])[2]
+            if step_class is CustomLayer and step_params.get("processing_type", "image") == "dataset":
+                msg = "Dataset custom steps cannot be compared because their outputs may not align with the selected images"
                 raise ValueError(msg)
             targets[index] = definition
         return dict(sorted(targets.items()))
@@ -215,24 +226,29 @@ class ParameterComparison:
         Returns:
             A StepComparisonResult containing the results of the comparison.
         """
-        mode = step_params.get("mode")
         methods = SUPPORTED_TARGETS[step_class]
-        if mode not in methods:
-            msg = f"Mode '{mode}' is not supported by {step_class.__name__}"
-            raise ValueError(msg)
-        param_class = methods[mode]["params"]
-        unknown = sorted(set(definition.param_grid) - set(param_class.model_fields))
-        if unknown:
-            msg = f"Unknown parameters for step '{step_name}': {', '.join(unknown)}"
-            raise ValueError(msg)
         configured = step_params.get("params") or {}
         if isinstance(configured, BaseModel):
             configured = configured.model_dump()
 
         validated: list[dict[str, Any]] = []
-        for candidate in ParameterGrid(definition.param_grid):
-            merged = {**configured, **candidate}
-            validated.append(param_class(**merged).model_dump())
+        if methods is None:
+            for candidate in ParameterGrid(definition.param_grid):
+                merged = {**configured, **candidate}
+                validated.append(CustomParams(**merged).model_dump() if step_class is CustomLayer else merged)
+        else:
+            mode = step_params.get("mode")
+            if mode not in methods:
+                msg = f"Mode '{mode}' is not supported by {step_class.__name__}"
+                raise ValueError(msg)
+            param_class = methods[mode]["params"]
+            unknown = sorted(set(definition.param_grid) - set(param_class.model_fields))
+            if unknown:
+                msg = f"Unknown parameters for step '{step_name}': {', '.join(unknown)}"
+                raise ValueError(msg)
+            for candidate in ParameterGrid(definition.param_grid):
+                merged = {**configured, **candidate}
+                validated.append(param_class(**merged).model_dump())
 
         combinations = []
         for combination_id, parameters in enumerate(validated):
@@ -295,7 +311,11 @@ class ParameterComparison:
         context.images.add_step("comparison_input", comparison_input, {}, track_changes=True)
         candidate_params = copy.deepcopy(step_params)
         candidate_params["params"] = parameters
-        instance = step_class(paidiverpy=context, step_name=step_name, parameters=candidate_params, config_index=index - 1)
+        candidate_params["test"] = False
+        if step_class is CustomLayer:
+            instance = context.process_custom_algorithm(candidate_params, index - 1)
+        else:
+            instance = step_class(paidiverpy=context, step_name=step_name, parameters=candidate_params, config_index=index - 1)
         instance.run()
         return context.images.get_step(last=True)
 

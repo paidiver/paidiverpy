@@ -135,7 +135,7 @@ class Pipeline(Paidiverpy):
         try:
             self._validate_pipeline()
             self._validate_from_step(from_step)
-            self._prepare_custom_dependencies()
+            self.prepare_custom_dependencies()
             self._log_client_info()
 
             self._run_steps()
@@ -591,7 +591,7 @@ class Pipeline(Paidiverpy):
                 self.client.dashboard_link,
             )
 
-    def _prepare_custom_dependencies(self) -> None:
+    def prepare_custom_dependencies(self) -> None:
         """Install all custom-algorithm dependencies before running pipeline steps."""
         dependencies: list[str] = []
         dependencies_paths: list[str] = []

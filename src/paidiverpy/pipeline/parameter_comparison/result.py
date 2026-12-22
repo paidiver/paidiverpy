@@ -20,6 +20,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from paidiverpy.pipeline.pipeline import Pipeline
 
 STEP_WITH_PARAMS = 3
+SIGNATURE_FIELDS = ("mode", "library", "function", "image_param", "result_index", "file_path", "class_name", "processing_type")
 
 
 @dataclass(frozen=True)
@@ -56,7 +57,7 @@ class ParameterComparisonResult:
     name: str
     steps: tuple[StepComparisonResult, ...] = field(repr=False)
     pipeline: "Pipeline" = field(repr=False)
-    _pipeline_signature: tuple[tuple[str, type, str | None], ...] = field(repr=False)
+    _pipeline_signature: tuple[tuple[str, type, tuple[tuple[str, object], ...]], ...] = field(repr=False)
     selections: dict[int, int] = field(default_factory=dict, repr=False)
 
     @property
@@ -129,7 +130,7 @@ class ParameterComparisonResult:
             raise ValueError(msg)
         current_signature = self.pipeline_signature(self.pipeline)
         if current_signature != self._pipeline_signature:
-            msg = "The pipeline structure or step modes changed after this comparison was created"
+            msg = "The pipeline structure or target implementation changed after this comparison was created"
             raise ValueError(msg)
 
         earliest = min(self.selections)
@@ -337,9 +338,16 @@ class ParameterComparisonResult:
         return next(step for step in self.steps if step.step_index == step_index)
 
     @staticmethod
-    def pipeline_signature(pipeline: "Pipeline") -> tuple[tuple[str, type, str | None], ...]:
-        """Return the step identity and mode used to guard explicit application."""
-        return tuple((step[0], step[1], step[2].get("mode") if len(step) == STEP_WITH_PARAMS else None) for step in pipeline.steps)
+    def pipeline_signature(pipeline: "Pipeline") -> tuple[tuple[str, type, tuple[tuple[str, object], ...]], ...]:
+        """Return structural step identities used to guard explicit application."""
+        return tuple(
+            (
+                step[0],
+                step[1],
+                tuple((field_name, step[2].get(field_name)) for field_name in SIGNATURE_FIELDS) if len(step) == STEP_WITH_PARAMS else (),
+            )
+            for step in pipeline.steps
+        )
 
 
 class SummaryResult(BaseModel):

@@ -168,6 +168,8 @@ def test_dashboard_static_ui_exposes_comparison_and_report_controls() -> None:
     assert 'id="save-summary-report"' in html
     assert 'id="export-comparison"' in html
     assert "/api/comparisons/run" in javascript
+    assert '["colour", "convert", "library", "custom"]' in javascript
+    assert 'item.data.processing_type ?? "image"' in javascript
     assert "/report`" in javascript
     assert "max_combinations" not in javascript
     assert "max_outputs" not in javascript
