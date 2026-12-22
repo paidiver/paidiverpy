@@ -5,7 +5,7 @@ paidiverpy.utils
 
 .. autoapi-nested-parse::
 
-   
+
    __init__.py file for the utils module.
 
 
@@ -45,6 +45,7 @@ Submodules
    /api/paidiverpy/utils/logging_functions/index
    /api/paidiverpy/utils/object_store/index
    /api/paidiverpy/utils/parallellisation/index
+   /api/paidiverpy/utils/report/index
    /api/paidiverpy/utils/schema_json_handler/index
    /api/paidiverpy/utils/static/index
 

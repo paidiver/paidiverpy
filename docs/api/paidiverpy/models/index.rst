@@ -5,7 +5,7 @@ paidiverpy.models
 
 .. autoapi-nested-parse::
 
-   
+
    __init__.py for models.
 
 
@@ -40,6 +40,7 @@ Submodules
    /api/paidiverpy/models/general_config/index
    /api/paidiverpy/models/library_params/index
    /api/paidiverpy/models/open_params/index
+   /api/paidiverpy/models/parameter_comparison/index
    /api/paidiverpy/models/position_params/index
    /api/paidiverpy/models/sampling_params/index
    /api/paidiverpy/models/step_config/index

@@ -45,7 +45,6 @@ class ParameterComparison:
         self.pipeline.emit_event(RunEvent(type="comparison_started", phase="parameter_comparison", message=self.config.name))
         try:
             targets = self._resolve_targets()
-            self._validate_limits(targets)
             self._total_combinations = sum(len(ParameterGrid(definition.param_grid)) for definition in targets.values())
             self._completed_combinations = 0
             self._progress_started = perf_counter()
@@ -137,33 +136,6 @@ class ParameterComparison:
                 raise ValueError(msg)
             targets[index] = definition
         return dict(sorted(targets.items()))
-
-    def _validate_limits(self, targets: dict[int, ParameterComparisonStep]) -> None:
-        """Validate that the parameter comparison is within the configured limits.
-
-        Args:
-            targets: Mapping of pipeline step indices to comparison definitions.
-        """
-        combination_counts = {index: len(ParameterGrid(step.param_grid)) for index, step in targets.items()}
-        excessive = {index: count for index, count in combination_counts.items() if count > self.config.max_combinations}
-        if excessive:
-            details = ", ".join(f"step {index}: {count}" for index, count in excessive.items())
-            msg = f"Parameter comparison exceeds max_combinations={self.config.max_combinations} ({details})"
-            raise ValueError(msg)
-        image_count = self._requested_image_count()
-        output_count = sum(combination_counts.values()) * image_count
-        if output_count > self.config.max_outputs:
-            msg = f"Parameter comparison would generate {output_count} outputs, exceeding max_outputs={self.config.max_outputs}"
-            raise ValueError(msg)
-
-    def _requested_image_count(self) -> int:
-        """Return the number of images requested by the comparison configuration."""
-        selection = self.config.images
-        if selection.filenames is not None:
-            return len(dict.fromkeys(selection.filenames))
-        if selection.indices is not None:
-            return len(dict.fromkeys(selection.indices))
-        return selection.first or 1
 
     def _isolated_pipeline(self) -> "Pipeline":
         """Return a copy of the pipeline that can be mutated without affecting the original.

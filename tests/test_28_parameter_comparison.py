@@ -26,7 +26,6 @@ EXPECTED_COMBINATIONS = 4
 SELECTED_SIGMA = 1.5
 EXPECTED_ALL_EXPORTS = 4
 EXPECTED_SELECTED_EXPORTS = 2
-EXPECTED_SELECTED_IMAGES = 2
 
 
 def test_parameter_grid_is_deterministic_and_indexable() -> None:
@@ -108,25 +107,15 @@ def test_comparison_target_resolution_validation() -> None:
         ParameterComparison(unsupported_pipeline, unsupported)._resolve_targets()  # noqa: SLF001
 
 
-def test_comparison_limits_and_image_selection_branches() -> None:
-    """Validate output limits and every supported image-selection mechanism."""
+def test_comparison_image_selection_branches() -> None:
+    """Validate every supported image-selection mechanism."""
     pipeline = Pipeline(config_file_path=CONFIG_PATH)
-    limited = ParameterComparisonConfig(
-        name="limited",
-        images={"first": 2},
-        max_outputs=1,
-        steps=[{"step": "blur", "param_grid": {"sigma": [1.0]}}],
-    )
-    engine = ParameterComparison(pipeline, limited)
-    with pytest.raises(ValueError, match="max_outputs=1"):
-        engine._validate_limits(engine._resolve_targets())  # noqa: SLF001
-
-    by_indices = ParameterComparisonConfig(
+    config = ParameterComparisonConfig(
         name="indices",
         images={"indices": [0, 0, 1]},
         steps=[{"step": "blur", "param_grid": {"sigma": [1.0]}}],
     )
-    assert ParameterComparison(pipeline, by_indices)._requested_image_count() == EXPECTED_SELECTED_IMAGES  # noqa: SLF001
+    engine = ParameterComparison(pipeline, config)
 
     images = xr.Dataset(
         {"images": (("filename", "y", "x", "channels"), np.zeros((2, 1, 1, 3), dtype=np.uint8))},
@@ -174,8 +163,8 @@ def test_compare_parameters_runs_multiple_independent_steps_without_mutating_pip
     assert pipeline.runned_steps == -1
 
 
-def test_compare_parameters_validates_step_references_and_limits() -> None:
-    """Reject unknown, unsupported, and accidentally excessive comparisons."""
+def test_compare_parameters_validates_step_references() -> None:
+    """Reject unknown and unsupported comparison targets."""
     pipeline = Pipeline(config_file_path=CONFIG_PATH)
     missing = ParameterComparisonConfig(
         name="missing",
@@ -187,15 +176,6 @@ def test_compare_parameters_validates_step_references_and_limits() -> None:
     raw = ParameterComparisonConfig(name="raw", steps=[{"step": 0, "param_grid": {"value": [1]}}])
     with pytest.raises(ValueError, match="raw image-loading"):
         pipeline.compare_parameters(raw)
-
-    excessive = ParameterComparisonConfig(
-        name="excessive",
-        max_combinations=1,
-        steps=[{"step": "blur", "param_grid": {"sigma": [0.5, 1.0]}}],
-    )
-    with pytest.raises(ValueError, match="max_combinations=1"):
-        pipeline.compare_parameters(excessive)
-
 
 def test_compare_parameters_validates_images_and_parameter_values() -> None:
     """Reject missing images and invalid candidates before returning partial results."""

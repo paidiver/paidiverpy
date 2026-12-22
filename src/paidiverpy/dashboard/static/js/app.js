@@ -427,10 +427,6 @@ function renderComparisons() {
         comparison.images = { first: value || 1 };
         changed(false);
       }, "parameter_comparisons.images.first"),
-      field({ name: "max_combinations", type: "integer", description: "Safety limit per step." }, comparison.max_combinations ?? 100, (value) => {
-        comparison.max_combinations = value || 100;
-        changed(false);
-      }, "parameter_comparisons.max_combinations"),
     );
     const targets = $(".comparison-targets", card);
     for (const [targetIndex, target] of (comparison.steps || []).entries()) {
@@ -472,8 +468,6 @@ function setupComparisons() {
       name: "parameter_comparison",
       strategy: "independent",
       images: { first: 1 },
-      max_combinations: 100,
-      max_outputs: 300,
       steps: step ? [{ step: step.data.name, param_grid: {} }] : [],
     };
     changed();

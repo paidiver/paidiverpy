@@ -29,6 +29,7 @@ Documentation
     images_metadata
     images_layer
     preprocessing_steps
+    parameter_comparison
     example_data
     gui
     gallery
@@ -47,6 +48,7 @@ Documentation
     guide/rename_images/index
     guide/export_validate_metadata/index
     guide/test_mode/index
+    guide/parameter_comparison/index
 
 .. toctree::
     :maxdepth: 2

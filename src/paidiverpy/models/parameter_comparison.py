@@ -56,5 +56,3 @@ class ParameterComparisonConfig(BaseModel):
     strategy: Literal["independent"] = Field("independent", description="Comparison strategy")
     images: ComparisonImageSelection = Field(default_factory=ComparisonImageSelection)
     steps: list[ParameterComparisonStep] = Field(min_length=1, description="Steps to compare")
-    max_combinations: int = Field(100, ge=1, description="Maximum combinations allowed per step")
-    max_outputs: int = Field(300, ge=1, description="Maximum generated image outputs")

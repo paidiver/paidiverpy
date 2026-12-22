@@ -67,7 +67,7 @@ In the example above, the configuration file outlines a pipeline with the follow
 
 Contains the general information about the pipeline, such as the input and output paths, metadata path, metadata type, image type, and sampling parameters.
 
-- `sample_data`: Select a bundled dataset by name. Paidiverpy fills in the input path, metadata path, and image format. For example, `benthic_ifdo2` selects the :ref:`JNCC East of Haig Fras sample <example_data_jncc>`.
+- `sample_data`: Select a bundled dataset by name. Paidiverpy fills in the input path, metadata path, and image format. For example, `benthic_ifdo2` selects one of the :ref:`bundled example datasets <example_data>`.
 - `input_path`: The path to the input images. It can be a local or remote path (e.g., S3 bucket). If it is a private path, you may need to provide object storage credentials. More information on working with remote data, please refer to the :ref:`guide_remote_data`.
 - `output_path`: The path to save the output images. Default to **"./output"** It can be a local or remote path (e.g., S3 bucket). You need to have write permissions to this path. More information on working with remote data, please refer to the :ref:`guide_remote_data`.
 - `metadata_path`: The path to the metadata file. It needs to be in IFDO standard file (JSON) or CSV file with collumns similar to the IFDO standard. More information on working with metadata, please refer to the :ref:`images_metadata`. It can be a local or remote path (e.g., S3 bucket). More information on working with remote data, please refer to the :ref:`guide_remote_data`.
@@ -104,6 +104,28 @@ In the example above, the pipeline consists of the following steps:
 - Step 2. **Datetime Sampling**: Sample the images based on the datetime metadata.
 - Step 3. **Gaussian Blur**: Apply a Gaussian blur with a sigma of 1.0.
 - Step 4. **Sharpening**: Sharpen the images using an alpha of 1.5 and a beta of -0.5.
+
+Parameter comparisons
+---------------------
+
+A configuration can include one ``parameter_comparisons`` object for testing
+parameter grids on representative images without changing the pipeline. The
+object contains its own list of target steps:
+
+.. code-block:: yaml
+
+   parameter_comparisons:
+     name: processing_comparison
+     strategy: independent
+     images:
+       first: 1
+     steps:
+       - step: blur
+         param_grid:
+           sigma: [0.5, 1.0, 1.5]
+
+See :ref:`parameter_comparison` for all fields and execution behavior, or
+follow :ref:`guide_parameter_comparison` for a complete example.
 
 Example Configuration Files
 ---------------------------

@@ -154,6 +154,33 @@ The screenshot was produced with the **Sampling strategies** demo. It creates
 charts that compare image coverage and show which image locations were kept.
 If a workflow does not create any charts, this section remains empty.
 
+The summary also provides **Export report** after a pipeline run. This creates
+a portable HTML report containing the pipeline configuration, execution
+summary, and available image previews.
+
+Comparing parameters
+--------------------
+
+Open **Parameter comparisons** in the pipeline builder to define the one
+comparison attached to the configuration. Choose representative images, add
+one or more colour or convert target steps, and enter the candidate values for
+each parameter. The YAML tab shows the corresponding
+``parameter_comparisons`` object.
+
+Use the **Comparison** tab to start the comparison. Its progress indicator
+reports completed combinations. When processing finishes, the gallery groups
+the original input and candidates by step and image. Each card includes the
+validated parameters and any processing error.
+
+Select a successful candidate for each step you want to change, then choose
+**Apply selections**. Applying changes the pipeline configuration; run the
+pipeline afterward to process the complete dataset. The export controls can
+save all successful candidates or only selected candidates at full resolution
+and can include an HTML report.
+
+See :ref:`guide_parameter_comparison` for the same workflow in Python and a
+detailed explanation of independent comparisons.
+
 Working with custom algorithms
 ------------------------------
 

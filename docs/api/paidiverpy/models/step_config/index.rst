@@ -22,6 +22,7 @@ Classes
    paidiverpy.models.step_config.ConvertConfig
    paidiverpy.models.step_config.SamplingConfig
    paidiverpy.models.step_config.CustomConfig
+   paidiverpy.models.step_config.StepsConfig
 
 
 Module Contents
@@ -32,7 +33,7 @@ Module Contents
    Bases: :py:obj:`paidiverpy.utils.base_model.BaseModel`
 
 
-   
+
    Step configuration model.
 
 
@@ -56,7 +57,7 @@ Module Contents
    .. py:attribute:: model_config
       :type:  ClassVar[dict]
 
-      
+
       Configuration for the model, should be a dictionary conforming to [`ConfigDict`][pydantic.config.ConfigDict].
 
 
@@ -82,7 +83,7 @@ Module Contents
       :classmethod:
 
 
-      
+
       Resolve the parameters schema based on the step name and mode.
 
       :param values: The values to validate.
@@ -111,7 +112,7 @@ Module Contents
 
    .. py:method:: update(**updates: dict[str, Any]) -> StepConfig
 
-      
+
       Update the model in-place with new values.
 
 
@@ -138,7 +139,7 @@ Module Contents
    Bases: :py:obj:`StepConfig`
 
 
-   
+
    Position configuration model.
 
 
@@ -164,7 +165,7 @@ Module Contents
    Bases: :py:obj:`StepConfig`
 
 
-   
+
    Colour configuration model.
 
 
@@ -190,7 +191,7 @@ Module Contents
    Bases: :py:obj:`StepConfig`
 
 
-   
+
    Convert configuration model.
 
 
@@ -216,7 +217,7 @@ Module Contents
    Bases: :py:obj:`StepConfig`
 
 
-   
+
    Sampling configuration model.
 
 
@@ -242,8 +243,34 @@ Module Contents
    Bases: :py:obj:`paidiverpy.utils.base_model.BaseModel`
 
 
-   
+
    Custom configuration model.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+   ..
+       !! processed by numpydoc !!
+
+.. py:class:: StepsConfig
+
+   Bases: :py:obj:`list`\ [\ :py:obj:`StepConfigUnion`\ ]
+
+
+
+   List of step configurations.
 
 
 

@@ -36,7 +36,3 @@ parameter_comparisons:
       param_grid:
         alpha: [1.0, 1.5, 2.0]
         beta: [-0.5]
-
-  # Safety limits prevent an accidental Cartesian-product explosion.
-  max_combinations: 20
-  max_outputs: 50

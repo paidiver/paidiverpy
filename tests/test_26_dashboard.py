@@ -170,6 +170,8 @@ def test_dashboard_static_ui_exposes_comparison_and_report_controls() -> None:
     assert 'id="export-comparison"' in html
     assert "/api/comparisons/run" in javascript
     assert "/report`" in javascript
+    assert "max_combinations" not in javascript
+    assert "max_outputs" not in javascript
 
 
 def test_comparison_demo_is_valid_and_exposes_independent_grids() -> None:

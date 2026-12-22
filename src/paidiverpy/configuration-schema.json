@@ -1301,20 +1301,6 @@
                     "minItems": 1,
                     "title": "Steps",
                     "type": "array"
-                },
-                "max_combinations": {
-                    "default": 100,
-                    "description": "Maximum combinations allowed per step",
-                    "minimum": 1,
-                    "title": "Max Combinations",
-                    "type": "integer"
-                },
-                "max_outputs": {
-                    "default": 300,
-                    "description": "Maximum generated image outputs",
-                    "minimum": 1,
-                    "title": "Max Outputs",
-                    "type": "integer"
                 }
             },
             "required": [

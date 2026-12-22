@@ -24,15 +24,18 @@ def run_gui(host: str, port: int, reload: bool) -> None:
         sys.exit(1)
 
 
-def run_pipeline(configuration_file: str, report_path: str | None = None) -> None:
+def run_pipeline(configuration_file: str, output_format: str = "png", report_path: str | None = None) -> None:
     """Run the main paidiverpy pipeline."""
     pipeline = Pipeline(
         config_file_path=configuration_file,
         logger=logger,
         track_changes=False,
     )
-    pipeline.run(close_client=False, save_images=True)
-    if report_path:
+    pipeline.run(close_client=False)
+    pipeline.save_images(image_format=output_format)
+    if report_path is not None:
+        if not report_path:
+            report_path = str(Path(pipeline.config.general.output_path) / "pipeline_report.html")
         pipeline.export_report(report_path)
     if pipeline.client:
         pipeline.client.close()
@@ -40,18 +43,17 @@ def run_pipeline(configuration_file: str, report_path: str | None = None) -> Non
 
 def run_comparison(
     configuration_file: str,
-    output_path: str | None = None,
-    image_format: str = "png",
+    output_format: str = "png",
     report_path: str | None = None,
 ) -> None:
     """Run and export a configured parameter comparison."""
     pipeline = Pipeline(config_file_path=configuration_file, logger=logger, track_changes=False)
     comparison = pipeline.compare_parameters()
-    comparison.export_images(output_path=output_path, image_format=image_format)
+    output_path = pipeline.config.general.output_path
+    comparison.export_images(output_path=output_path, image_format=output_format)
     if report_path is not None:
         if not report_path:
-            root = Path(output_path) if output_path else Path(pipeline.config.general.output_path) / comparison.name
-            report_path = str(root / "report.html")
+            report_path = str(Path(output_path) / "comparison_report.html")
         comparison.export_report(report_path)
     if pipeline.client:
         pipeline.client.close()
@@ -91,13 +93,12 @@ def process_action(parser: argparse.ArgumentParser) -> None:
     if args.compare:
         run_comparison(
             args.configuration_file,
-            output_path=args.comparison_output,
-            image_format=args.comparison_format,
-            report_path=args.comparison_report,
+            output_format=args.output_format,
+            report_path=args.report,
         )
         return
 
-    run_pipeline(args.configuration_file, report_path=args.report)
+    run_pipeline(args.configuration_file, output_format=args.output_format, report_path=args.report)
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
@@ -151,23 +152,14 @@ def add_arguments(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     parser.add_argument("--reload", action="store_true", help="Reload the dashboard when source files change.")
 
     parser.add_argument("--compare", action="store_true", help="Run the parameter comparison from the configuration.")
-    parser.add_argument("--comparison-output", metavar="PATH", help="Directory for full-resolution comparison images.")
-    parser.add_argument("--comparison-format", default="png", metavar="FORMAT", help="Comparison image format (default: png).")
+    parser.add_argument("--output-format", default="png", metavar="FORMAT", help="Saved image format (default: png).")
     parser.add_argument(
-        "--comparison-report",
+        "--report",
         nargs="?",
         const="",
         default=None,
         metavar="PATH",
-        help="Write a comparison HTML report, optionally to PATH.",
-    )
-    parser.add_argument(
-        "--report",
-        nargs="?",
-        const="pipeline_report.html",
-        default=None,
-        metavar="PATH",
-        help="Write an HTML report for a normal pipeline run, optionally to PATH.",
+        help="Write an HTML report for a pipeline or comparison run, optionally to PATH.",
     )
 
     return parser
