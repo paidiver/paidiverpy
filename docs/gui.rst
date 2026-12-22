@@ -163,8 +163,8 @@ Comparing parameters
 
 Open **Parameter comparisons** in the pipeline builder to define the one
 comparison attached to the configuration. Choose representative images, add
-one or more colour or convert target steps, and enter the candidate values for
-each parameter. The YAML tab shows the corresponding
+one or more colour, convert, library, or image-processing custom target steps,
+and enter the candidate values for each parameter. The YAML tab shows the corresponding
 ``parameter_comparisons`` object.
 
 Use the **Comparison** tab to start the comparison. Its progress indicator

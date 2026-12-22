@@ -354,12 +354,12 @@ Module Contents
           !! processed by numpydoc !!
 
 
-   .. py:method:: pipeline_signature(pipeline: paidiverpy.pipeline.pipeline.Pipeline) -> tuple[tuple[str, type, str | None], ...]
+   .. py:method:: pipeline_signature(pipeline: paidiverpy.pipeline.pipeline.Pipeline) -> tuple[tuple[str, type, tuple[tuple[str, object], ...]], ...]
       :staticmethod:
 
 
       
-      Return the step identity and mode used to guard explicit application.
+      Return structural step identities used to guard explicit application.
 
 
 

@@ -98,8 +98,47 @@ The values within a target step form a Cartesian product:
      beta: [-0.5, 0.0]
 
 This produces six candidates for that step. Separate target steps do not form
-a combined Cartesian product. Parameter names must be supported by the
-configured processing mode; empty grids and empty value lists are invalid.
+a combined Cartesian product. For colour and convert steps, parameter names
+must be supported by the configured processing mode. Library and custom grids
+vary values inside the step's ``params`` mapping. Empty grids and empty value
+lists are invalid.
+
+Library and custom steps
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Library functions and image-processing custom algorithms can be comparison
+targets in the same way as built-in steps. For example:
+
+.. code-block:: yaml
+
+   steps:
+     - library:
+         name: library_blur
+         library: opencv
+         function: GaussianBlur
+         params:
+           ksize: {$tuple: [3, 3]}
+           sigmaX: 1.0
+     - custom:
+         name: normalise
+         file_path: ./custom.py
+         class_name: NormaliseImages
+         processing_type: image
+         params:
+           lower: 0.0
+
+   parameter_comparisons:
+     steps:
+       - step: library_blur
+         param_grid:
+           sigmaX: [0.5, 1.5]
+       - step: normalise
+         param_grid:
+           lower: [0.0, -1.0]
+
+Custom dependencies are prepared once before comparison execution. Dataset
+custom algorithms are not supported because they can change image membership
+or alignment; use a custom step with ``processing_type: image``.
 
 Python API
 ----------
@@ -196,7 +235,8 @@ See :doc:`cli_docker` for additional CLI options.
 Current limitations
 -------------------
 
-* Colour and convert steps can currently be comparison targets.
+* Colour, convert, library, and image-processing custom steps can be targets.
+* Dataset custom steps cannot be compared.
 * The raw image-loading step cannot be compared.
 * Duplicate step names must be disambiguated using pipeline indices.
 * Comparisons are independent across target steps.

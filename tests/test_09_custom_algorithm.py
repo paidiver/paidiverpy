@@ -96,7 +96,7 @@ class TestPipelineCustomAlgorithm(BaseTestClass):
             pipeline = Pipeline(config_file_path="tests/config_files/custom_layer/config_custom_algorithm2.yml", verbose=1)
 
             assert calls == []
-            pipeline._prepare_custom_dependencies()  # noqa: SLF001
+            pipeline.prepare_custom_dependencies()
 
         assert calls == [(["scikit-learn", "numpy"], [])]
 
