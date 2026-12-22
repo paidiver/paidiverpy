@@ -30,10 +30,7 @@ def export_pipeline_report(pipeline: Pipeline, output_path: str | Path, max_imag
 
 def export_comparison_report(comparison: ParameterComparisonResult, output_path: str | Path) -> None:
     """Write a parameter-comparison report including candidates and selections."""
-    summary = (
-        f"<p><strong>Name:</strong> {escape(comparison.name)}</p>"
-        f"<p><strong>Compared steps:</strong> {len(comparison.steps)}</p>"
-    )
+    summary = f"<p><strong>Name:</strong> {escape(comparison.name)}</p><p><strong>Compared steps:</strong> {len(comparison.steps)}</p>"
     sections = [
         ("Comparison summary", summary),
         ("Results", formating_html.parameter_comparison_repr(comparison)),
