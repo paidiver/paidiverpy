@@ -1278,8 +1278,8 @@
             "description": "Configuration for an independent parameter comparison.",
             "properties": {
                 "name": {
-                    "description": "Unique comparison name",
-                    "minLength": 1,
+                    "default": "parameter_comparison",
+                    "description": "Name of the parameter comparison",
                     "title": "Name",
                     "type": "string"
                 },
