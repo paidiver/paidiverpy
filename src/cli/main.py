@@ -40,18 +40,17 @@ def run_pipeline(configuration_file: str, report_path: str | None = None) -> Non
 
 def run_comparison(
     configuration_file: str,
-    comparison_name: str,
     output_path: str | None = None,
     image_format: str = "png",
     report_path: str | None = None,
 ) -> None:
     """Run and export a configured parameter comparison."""
     pipeline = Pipeline(config_file_path=configuration_file, logger=logger, track_changes=False)
-    comparison = pipeline.compare_parameters(comparison_name)
+    comparison = pipeline.compare_parameters()
     comparison.export_images(output_path=output_path, image_format=image_format)
     if report_path is not None:
         if not report_path:
-            root = Path(output_path) if output_path else Path(pipeline.config.general.output_path) / comparison_name
+            root = Path(output_path) if output_path else Path(pipeline.config.general.output_path) / comparison.name
             report_path = str(root / "report.html")
         comparison.export_report(report_path)
     if pipeline.client:
@@ -92,7 +91,6 @@ def process_action(parser: argparse.ArgumentParser) -> None:
     if args.compare:
         run_comparison(
             args.configuration_file,
-            args.compare,
             output_path=args.comparison_output,
             image_format=args.comparison_format,
             report_path=args.comparison_report,
@@ -152,7 +150,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> argparse.ArgumentParser:
     parser.add_argument("--port", default=8792, type=int, help="Dashboard port (used with --gui).")
     parser.add_argument("--reload", action="store_true", help="Reload the dashboard when source files change.")
 
-    parser.add_argument("--compare", metavar="NAME", help="Run a named parameter comparison from the configuration.")
+    parser.add_argument("--compare", action="store_true", help="Run the parameter comparison from the configuration.")
     parser.add_argument("--comparison-output", metavar="PATH", help="Directory for full-resolution comparison images.")
     parser.add_argument("--comparison-format", default="png", metavar="FORMAT", help="Comparison image format (default: png).")
     parser.add_argument(

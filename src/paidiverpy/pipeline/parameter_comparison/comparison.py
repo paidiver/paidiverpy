@@ -16,10 +16,11 @@ from paidiverpy.models.parameter_comparison import ParameterComparisonConfig
 from paidiverpy.models.parameter_comparison import ParameterComparisonStep
 from paidiverpy.open_layer import OpenLayer
 from paidiverpy.pipeline.events import RunEvent
-from paidiverpy.pipeline.parameter_comparison import CombinationResult
-from paidiverpy.pipeline.parameter_comparison import ParameterComparisonResult
-from paidiverpy.pipeline.parameter_comparison import ParameterGrid
-from paidiverpy.pipeline.parameter_comparison import StepComparisonResult
+from paidiverpy.pipeline.parameter_comparison.grid import ParameterGrid
+from paidiverpy.pipeline.parameter_comparison.result import CombinationResult
+from paidiverpy.pipeline.parameter_comparison.result import ComparisonSummary
+from paidiverpy.pipeline.parameter_comparison.result import ParameterComparisonResult
+from paidiverpy.pipeline.parameter_comparison.result import StepComparisonResult
 
 if TYPE_CHECKING:
     from paidiverpy.pipeline.pipeline import Pipeline
@@ -36,6 +37,7 @@ class ParameterComparison:
     def __init__(self, pipeline: "Pipeline", config: ParameterComparisonConfig):
         self.pipeline = pipeline
         self.config = config
+        self.summary: ComparisonSummary | None = None
 
     def run(self) -> ParameterComparisonResult:
         """Run normal prefix steps and compare each configured target independently."""
@@ -63,7 +65,7 @@ class ParameterComparison:
                 name=self.config.name,
                 strategy=self.config.strategy,
                 steps=tuple(results),
-                _pipeline=self.pipeline,
+                pipeline=self.pipeline,
                 _pipeline_signature=ParameterComparisonResult.pipeline_signature(self.pipeline),
             )
         except Exception as exc:

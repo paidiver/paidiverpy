@@ -211,26 +211,22 @@ class Pipeline(Paidiverpy):
 
     def compare_parameters(
         self,
-        comparison: str | ParameterComparisonConfig,
+        comparison: ParameterComparisonConfig | None = None,
     ) -> "ParameterComparisonResult":
         """Run a configured parameter comparison without modifying this pipeline.
 
         Args:
-            comparison: A comparison name from the configuration or an explicit definition.
+            comparison: An explicit definition or None to use the configured comparison.
 
         Returns:
             Structured results for every compared step and parameter combination.
         """
-        from src.paidiverpy.pipeline.parameter_comparison.parameter_comparison import ParameterComparison  # noqa: PLC0415
+        from paidiverpy.pipeline.parameter_comparison import ParameterComparison  # noqa: PLC0415
 
-        if isinstance(comparison, str):
-            matches = [item for item in self.config.parameter_comparisons if item.name == comparison]
-            if not matches:
-                msg = f"Parameter comparison '{comparison}' is not defined"
-                raise ValueError(msg)
-            comparison_config = matches[0]
-        else:
-            comparison_config = comparison
+        comparison_config = comparison or self.config.parameter_comparisons
+        if comparison_config is None:
+            msg = "A parameter comparison is not defined"
+            raise ValueError(msg)
         return ParameterComparison(self, comparison_config).run()
 
     def _run_steps(self) -> None:

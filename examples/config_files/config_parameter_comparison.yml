@@ -19,24 +19,24 @@ steps:
         beta: -0.5
 
 parameter_comparisons:
-  - name: "processing_comparison"
-    strategy: "independent"
+  name: "processing_comparison"
+  strategy: "independent"
 
-    # Use a small subset while choosing parameters. You can alternatively use
-    # `indices: [0, 4]` or `filenames: ["image-name.bmp"]`.
-    images:
-      first: 1
+  # Use a small subset while choosing parameters. You can alternatively use
+  # `indices: [0, 4]` or `filenames: ["image-name.bmp"]`.
+  images:
+    first: 1
 
-    steps:
-      - step: "blur"
-        param_grid:
-          sigma: [0.5, 1.0, 1.5]
+  steps:
+    - step: "blur"
+      param_grid:
+        sigma: [0.5, 1.0, 1.5]
 
-      - step: "sharpen"
-        param_grid:
-          alpha: [1.0, 1.5, 2.0]
-          beta: [-0.5]
+    - step: "sharpen"
+      param_grid:
+        alpha: [1.0, 1.5, 2.0]
+        beta: [-0.5]
 
-    # Safety limits prevent an accidental Cartesian-product explosion.
-    max_combinations: 20
-    max_outputs: 50
+  # Safety limits prevent an accidental Cartesian-product explosion.
+  max_combinations: 20
+  max_outputs: 50

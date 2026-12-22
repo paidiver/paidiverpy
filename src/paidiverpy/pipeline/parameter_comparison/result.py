@@ -9,9 +9,11 @@ from time import perf_counter
 from typing import TYPE_CHECKING
 from typing import Any
 import xarray as xr
+from pydantic import Field
 from paidiverpy.images_layer import ImagesLayer
 from paidiverpy.pipeline.events import RunEvent
 from paidiverpy.utils import formating_html
+from paidiverpy.utils.base_model import BaseModel
 
 if TYPE_CHECKING:
     from IPython.display import HTML
@@ -64,6 +66,29 @@ class ParameterComparisonResult:
         return self.steps
 
     @property
+    def summary(self) -> "ComparisonSummary":
+        """Set the summary of the comparison.
+
+        This method should be called after the comparison is complete.
+
+        Returns:
+            ComparisonSummary: A summary of the comparison results.
+        """
+        summaries = []
+        for step_result in self.results_:
+            for candidate in step_result.combinations:
+                summaries.extend(
+                    SummaryResult(
+                        step=step_result.step_name,
+                        combination=candidate.combination_id,
+                        parameters=candidate.parameters,
+                        succeeded=candidate.succeeded,
+                        duration_seconds=round(candidate.duration_seconds, 3),
+                    )
+                )
+        return ComparisonSummary(summaries)
+
+    @property
     def selected_params_(self) -> dict[str, dict[str, Any]]:
         """Return a copy of the parameters manually selected for each step."""
         selected: dict[str, dict[str, Any]] = {}
@@ -104,7 +129,7 @@ class ParameterComparisonResult:
             msg = "Select at least one parameter combination before applying the comparison"
             raise ValueError(msg)
         current_signature = self.pipeline_signature(self.pipeline)
-        if current_signature != self.pipeline_signature:
+        if current_signature != self._pipeline_signature:
             msg = "The pipeline structure or step modes changed after this comparison was created"
             raise ValueError(msg)
 
@@ -316,3 +341,21 @@ class ParameterComparisonResult:
     def pipeline_signature(pipeline: "Pipeline") -> tuple[tuple[str, type, str | None], ...]:
         """Return the step identity and mode used to guard explicit application."""
         return tuple((step[0], step[1], step[2].get("mode") if len(step) == STEP_WITH_PARAMS else None) for step in pipeline.steps)
+
+
+class SummaryResult(BaseModel):
+    """Summary of a parameter comparison result."""
+
+    step: str | int = Field(description="Pipeline step name or zero-based index")
+    combination: int = Field(description="Zero-based index of the selected combination")
+    parameters: dict[str, Any] = Field(description="Selected parameters for the step")
+    succeeded: bool = Field(description="Whether the selected combination succeeded")
+    duration_seconds: float = Field(description="Duration of the selected combination in seconds")
+
+
+class ComparisonSummary(list[SummaryResult]):
+    """Summary of a parameter comparison result."""
+
+    def _repr_html_(self) -> str:
+        """Render comparison summary automatically in notebooks."""
+        return formating_html.list_repr(self, "summary_comparison")

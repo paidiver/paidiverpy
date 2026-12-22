@@ -56,10 +56,6 @@ class ExportPayload(BaseModel):
     step: int
 
 
-class ComparisonRunPayload(ConfigPayload):
-    name: str
-
-
 class ComparisonSelectionPayload(BaseModel):
     step: int
     combination: int
@@ -332,17 +328,15 @@ def demo(demo_id: str) -> dict[str, Any]:
                 {"colour": {"name": "Gaussian blur", "mode": "gaussian_blur", "params": {"sigma": 1.0}}},
                 {"colour": {"name": "Sharpen", "mode": "sharpen", "params": {"alpha": 1.5, "beta": -0.5}}},
             ],
-            "parameter_comparisons": [
-                {
-                    "name": "processing_comparison",
-                    "strategy": "independent",
-                    "images": {"first": 1},
-                    "steps": [
-                        {"step": "Gaussian blur", "param_grid": {"sigma": [0.5, 1.0, 1.5]}},
-                        {"step": "Sharpen", "param_grid": {"alpha": [1.0, 1.5, 2.0], "beta": [-0.5]}},
-                    ],
-                }
-            ],
+            "parameter_comparisons": {
+                "name": "processing_comparison",
+                "strategy": "independent",
+                "images": {"first": 1},
+                "steps": [
+                    {"step": "Gaussian blur", "param_grid": {"sigma": [0.5, 1.0, 1.5]}},
+                    {"step": "Sharpen", "param_grid": {"alpha": [1.0, 1.5, 2.0], "beta": [-0.5]}},
+                ],
+            },
         },
         "custom": {
             "general": general("benthic_csv", initial=[{"mode": "percent", "params": {"value": 0.1}}]),
@@ -461,14 +455,15 @@ def run_pipeline(payload: ConfigPayload) -> dict[str, str]:
 
 
 @app.post("/api/comparisons/run")
-def run_comparison(payload: ComparisonRunPayload) -> dict[str, str]:
+def run_comparison(payload: ConfigPayload) -> dict[str, str]:
     if state.process and state.process.poll() is None:
         raise HTTPException(409, "A pipeline is already running")
     issues = _validate(payload.config)
     if issues:
         raise HTTPException(422, issues[0]["message"])
-    if payload.name not in {item.get("name") for item in payload.config.get("parameter_comparisons", [])}:
-        raise HTTPException(400, "The selected parameter comparison is not defined")
+    configured_comparison = payload.config.get("parameter_comparisons")
+    if not configured_comparison:
+        raise HTTPException(400, "A parameter comparison is not defined")
     run_id = uuid.uuid4().hex[:12]
     run_dir = Path(tempfile.mkdtemp(prefix=f"paidiverpy-comparison-{run_id}-"))
     config_path = run_dir / "config.yaml"
@@ -478,14 +473,13 @@ def run_comparison(payload: ComparisonRunPayload) -> dict[str, str]:
         "config_path": config_path,
         "preview_path": preview_path,
         "kind": "comparison",
-        "comparison_name": payload.name,
         "selections": {},
     }
     state.events.clear()
     state.finished = False
     state.run_id = run_id
     state.process = subprocess.Popen(  # noqa: S603
-        [sys.executable, "-m", "paidiverpy.dashboard.runner", "--compare", str(config_path), str(preview_path), payload.name],
+        [sys.executable, "-m", "paidiverpy.dashboard.runner", "--compare", str(config_path), str(preview_path)],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -678,7 +672,6 @@ def export_comparison(payload: ComparisonExportPayload) -> dict[str, str]:
             "--comparison-export",
             str(run["config_path"]),
             str(output_path),
-            str(run["comparison_name"]),
             payload.image_format,
             payload.combinations,
             json.dumps(run["selections"]),

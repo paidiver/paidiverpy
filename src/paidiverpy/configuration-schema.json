@@ -2014,18 +2014,14 @@
         "parameter_comparisons": {
             "anyOf": [
                 {
-                    "items": {
-                        "$ref": "#/$defs/ParameterComparisonConfig"
-                    },
-                    "type": "array"
+                    "$ref": "#/$defs/ParameterComparisonConfig"
                 },
                 {
                     "type": "null"
                 }
             ],
             "default": null,
-            "description": "Parameter comparisons defined for this pipeline",
-            "title": "Parameter Comparisons"
+            "description": "Parameter comparison defined for this pipeline"
         }
     },
     "required": [

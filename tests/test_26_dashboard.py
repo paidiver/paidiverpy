@@ -180,6 +180,6 @@ def test_comparison_demo_is_valid_and_exposes_independent_grids() -> None:
     issues = dashboard_module._validate(config)  # noqa: SLF001
 
     assert issues == []
-    comparison = config["parameter_comparisons"][0]
+    comparison = config["parameter_comparisons"]
     assert comparison["name"] == "processing_comparison"
     assert [step["step"] for step in comparison["steps"]] == ["Gaussian blur", "Sharpen"]

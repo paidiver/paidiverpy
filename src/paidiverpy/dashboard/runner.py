@@ -299,19 +299,17 @@ def main() -> int:  # noqa: PLR0915 - command dispatcher keeps the subprocess pr
         pipeline = Pipeline(config_file_path=str(config_path), logger=logger, event_callback=monitor.handle)
         monitor.pipeline = pipeline
         if mode == "--compare":
-            comparison_name = sys.argv[offset + 2]
-            emit("status", state="running", message=f"Comparing parameters: {comparison_name}")
-            comparison = pipeline.compare_parameters(comparison_name)
+            emit("status", state="running", message="Comparing parameters")
+            comparison = pipeline.compare_parameters()
             result = _write_comparison_previews(comparison, target_path)
             emit("comparison_ready", result=result)
             emit("complete", count=sum(len(step["combinations"]) for step in result["steps"]))
         elif mode == "--comparison-export":
-            comparison_name = sys.argv[offset + 2]
-            image_format = sys.argv[offset + 3]
-            selection_mode = sys.argv[offset + 4]
-            selections = json.loads(sys.argv[offset + 5])
-            report_path = sys.argv[offset + 6]
-            comparison = pipeline.compare_parameters(comparison_name)
+            image_format = sys.argv[offset + 2]
+            selection_mode = sys.argv[offset + 3]
+            selections = json.loads(sys.argv[offset + 4])
+            report_path = sys.argv[offset + 5]
+            comparison = pipeline.compare_parameters()
             for step, combination in selections.items():
                 comparison.select(int(step), int(combination))
             comparison.export_images(target_path, image_format=image_format, combinations=selection_mode)

@@ -56,10 +56,10 @@ def test_configuration_loads_and_exports_parameter_comparisons() -> None:
     """Keep comparison definitions separate from normal step parameters."""
     config = Configuration(config_file_path=CONFIG_PATH)
 
-    assert len(config.parameter_comparisons) == 1
-    assert config.parameter_comparisons[0].name == "processing_comparison"
+    assert config.parameter_comparisons is not None
+    assert config.parameter_comparisons.name == "processing_comparison"
     exported = config.to_dict(yaml_convert=True)
-    assert exported["parameter_comparisons"][0]["steps"][0]["param_grid"] == {"sigma": [0.5, 1.5]}
+    assert exported["parameter_comparisons"]["steps"][0]["param_grid"] == {"sigma": [0.5, 1.5]}
 
 
 def test_compare_parameters_runs_multiple_independent_steps_without_mutating_pipeline() -> None:
@@ -68,7 +68,7 @@ def test_compare_parameters_runs_multiple_independent_steps_without_mutating_pip
     original_config = copy.deepcopy(pipeline.config.to_dict())
     original_steps = copy.deepcopy(pipeline.steps)
 
-    result = pipeline.compare_parameters("processing_comparison")
+    result = pipeline.compare_parameters()
 
     assert result.name == "processing_comparison"
     assert result.strategy == "independent"
@@ -130,7 +130,7 @@ def test_comparison_progress_selection_display_and_explicit_apply() -> None:
     """Expose interaction helpers while mutating the pipeline only on apply."""
     events = []
     pipeline = Pipeline(config_file_path=CONFIG_PATH, event_callback=events.append)
-    comparison = pipeline.compare_parameters("processing_comparison")
+    comparison = pipeline.compare_parameters()
 
     event_types = [event.type for event in events]
     assert event_types[0] == "comparison_started"
@@ -166,7 +166,7 @@ def test_comparison_progress_selection_display_and_explicit_apply() -> None:
 def test_comparison_selection_and_apply_validation() -> None:
     """Reject missing selections, invalid combinations, and changed pipelines."""
     pipeline = Pipeline(config_file_path=CONFIG_PATH)
-    comparison = pipeline.compare_parameters("processing_comparison")
+    comparison = pipeline.compare_parameters()
 
     with pytest.raises(ValueError, match="Select at least one"):
         comparison.apply()
@@ -185,7 +185,7 @@ def test_comparison_exports_all_or_selected_full_resolution_images(tmp_path: Pat
     """Delegate comparison exports to ImagesLayer without returning a value."""
     events = []
     pipeline = Pipeline(config_file_path=CONFIG_PATH, event_callback=events.append)
-    comparison = pipeline.compare_parameters("processing_comparison")
+    comparison = pipeline.compare_parameters()
 
     all_output = tmp_path / "all"
     assert comparison.export_images(output_path=all_output) is None
@@ -218,7 +218,7 @@ def test_comparison_exports_all_or_selected_full_resolution_images(tmp_path: Pat
 
 def test_comparison_export_validates_selection_mode(tmp_path: Path) -> None:
     """Reject unsupported export modes and selected export without choices."""
-    comparison = Pipeline(config_file_path=CONFIG_PATH).compare_parameters("processing_comparison")
+    comparison = Pipeline(config_file_path=CONFIG_PATH).compare_parameters()
 
     with pytest.raises(ValueError, match="either 'all' or 'selected'"):
         comparison.export_images(output_path=tmp_path, combinations="invalid")
@@ -236,7 +236,7 @@ def test_pipeline_and_comparison_export_html_reports(tmp_path: Path) -> None:
     assert "PaidiverPy pipeline report" in pipeline_html
     assert "Configuration" in pipeline_html
 
-    comparison = pipeline.compare_parameters("processing_comparison")
+    comparison = pipeline.compare_parameters()
     comparison.select("blur", 1)
     comparison_report = tmp_path / "comparison" / "report.html"
     assert comparison.export_report(comparison_report) is None
@@ -249,7 +249,7 @@ def test_pipeline_and_comparison_export_html_reports(tmp_path: Path) -> None:
 
 def test_comparison_report_rejects_remote_destination() -> None:
     """Keep HTML report writes local until object-store writing is supported."""
-    comparison = Pipeline(config_file_path=CONFIG_PATH).compare_parameters("processing_comparison")
+    comparison = Pipeline(config_file_path=CONFIG_PATH).compare_parameters()
 
     with pytest.raises(ValueError, match="local output path"):
         comparison.export_report("s3://bucket/report.html")

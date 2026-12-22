@@ -18,15 +18,15 @@ steps:
         beta: -0.5
 
 parameter_comparisons:
-  - name: "processing_comparison"
-    strategy: "independent"
-    images:
-      first: 1
-    steps:
-      - step: "blur"
-        param_grid:
-          sigma: [0.5, 1.5]
-      - step: "sharpen"
-        param_grid:
-          alpha: [1.0, 2.0]
-          beta: [-0.5]
+  name: "processing_comparison"
+  strategy: "independent"
+  images:
+    first: 1
+  steps:
+    - step: "blur"
+      param_grid:
+        sigma: [0.5, 1.5]
+    - step: "sharpen"
+      param_grid:
+        alpha: [1.0, 2.0]
+        beta: [-0.5]

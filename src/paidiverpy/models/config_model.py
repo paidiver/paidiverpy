@@ -12,7 +12,7 @@ class ConfigModel(BaseModel):
 
     general: GeneralConfig = Field(description="General configuration")
     steps: list[StepConfigUnion] | None = Field(default=None, description="List of step configurations")
-    parameter_comparisons: list[ParameterComparisonConfig] | None = Field(
+    parameter_comparisons: ParameterComparisonConfig | None = Field(
         default=None,
-        description="Parameter comparisons defined for this pipeline",
+        description="Parameter comparison defined for this pipeline",
     )

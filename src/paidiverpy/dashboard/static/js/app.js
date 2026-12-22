@@ -406,34 +406,31 @@ function eligibleComparisonSteps() {
     .filter((item) => ["colour", "convert"].includes(item.category));
 }
 function renderComparisons() {
-  const comparisons = state.config.parameter_comparisons || [],
+  const comparison = state.config.parameter_comparisons,
     root = $("#comparison-editor"),
     chooser = $("#comparison-name");
   root.innerHTML = "";
-  chooser.innerHTML = comparisons.length ? "" : '<option value="">No comparison configured</option>';
-  comparisons.forEach((comparison, comparisonIndex) => {
-    const option = document.createElement("option");
-    option.value = comparison.name;
-    option.textContent = comparison.name;
-    chooser.append(option);
+  chooser.innerHTML = comparison ? `<option value="${escapeHtml(comparison.name)}">${escapeHtml(comparison.name)}</option>` : '<option value="">No comparison configured</option>';
+  $("#add-comparison").disabled = Boolean(comparison);
+  if (comparison) {
     const card = document.createElement("article");
     card.className = "comparison-edit-card";
-    card.dataset.configPath = `parameter_comparisons[${comparisonIndex}]`;
-    card.innerHTML = `<div class="comparison-edit-head"><b>Comparison ${comparisonIndex + 1}</b><button class="icon-button comparison-remove">×</button></div><div class="form-grid comparison-basics"></div><div class="comparison-targets"></div><button class="add-comparison-target">＋ Add compared step</button>`;
+    card.dataset.configPath = "parameter_comparisons";
+    card.innerHTML = '<div class="comparison-edit-head"><b>Parameter comparison</b><button class="icon-button comparison-remove">×</button></div><div class="form-grid comparison-basics"></div><div class="comparison-targets"></div><button class="add-comparison-target">＋ Add compared step</button>';
     const basics = $(".comparison-basics", card);
     basics.append(
       field({ name: "name", type: "string", description: "Unique comparison name." }, comparison.name, (value) => {
-        comparison.name = value || `comparison_${comparisonIndex + 1}`;
+        comparison.name = value || "parameter_comparison";
         changed();
-      }, `parameter_comparisons[${comparisonIndex}].name`),
+      }, "parameter_comparisons.name"),
       field({ name: "first", type: "integer", description: "Number of input images to compare." }, comparison.images?.first ?? 1, (value) => {
         comparison.images = { first: value || 1 };
         changed(false);
-      }, `parameter_comparisons[${comparisonIndex}].images.first`),
+      }, "parameter_comparisons.images.first"),
       field({ name: "max_combinations", type: "integer", description: "Safety limit per step." }, comparison.max_combinations ?? 100, (value) => {
         comparison.max_combinations = value || 100;
         changed(false);
-      }, `parameter_comparisons[${comparisonIndex}].max_combinations`),
+      }, "parameter_comparisons.max_combinations"),
     );
     const targets = $(".comparison-targets", card);
     for (const [targetIndex, target] of (comparison.steps || []).entries()) {
@@ -459,27 +456,26 @@ function renderComparisons() {
       changed();
     };
     $(".comparison-remove", card).onclick = () => {
-      comparisons.splice(comparisonIndex, 1);
-      if (!comparisons.length) delete state.config.parameter_comparisons;
+      delete state.config.parameter_comparisons;
       changed();
     };
     root.append(card);
-  });
-  $("#run-comparison").disabled = !comparisons.length;
+  }
+  $("#run-comparison").disabled = !comparison;
 }
 function setupComparisons() {
   $("#add-comparison").onclick = (event) => {
     event.stopPropagation();
     const step = eligibleComparisonSteps()[0];
-    state.config.parameter_comparisons ??= [];
-    state.config.parameter_comparisons.push({
-      name: `comparison_${state.config.parameter_comparisons.length + 1}`,
+    if (state.config.parameter_comparisons) return;
+    state.config.parameter_comparisons = {
+      name: "parameter_comparison",
       strategy: "independent",
       images: { first: 1 },
       max_combinations: 100,
       max_outputs: 300,
       steps: step ? [{ step: step.data.name, param_grid: {} }] : [],
-    });
+    };
     changed();
   };
 }
@@ -902,7 +898,7 @@ async function runComparison() {
     setBuilderLocked(true);
     $("#run-comparison").disabled = true;
     $("#comparison-results").innerHTML = '<p class="empty">Running comparison…</p>';
-    const result = await api("/api/comparisons/run", { method: "POST", body: JSON.stringify({ config: state.config, name }) });
+    const result = await api("/api/comparisons/run", { method: "POST", body: JSON.stringify({ config: state.config }) });
     state.runId = result.run_id;
     state.runKind = "comparison";
     state.comparisonResult = null;

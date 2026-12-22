@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from paidiverpy.config.configuration import Configuration
     from paidiverpy.images_layer import ImagesLayer
     from paidiverpy.metadata_parser import MetadataParser
+    from paidiverpy.utils.base_model import BaseModel
 
 MAX_IMAGES_TO_SHOW = 12
 
@@ -195,6 +196,21 @@ def config_repr(config: "Configuration") -> str:
     return _obj_repr(config, config_html_str)
 
 
+def list_repr(items: list["BaseModel"], main_key: str) -> str:
+    """Generate HTML representation of a list of Base Model.
+
+    Args:
+        items (list): The list to represent.
+        main_key (str): The main key to represent the list.
+
+    Returns:
+        str: The HTML representation of the list.
+    """
+    items_dict = {main_key: [item.to_dict() for item in items]}
+    items_html_str = _yaml_to_html(items_dict)
+    return _obj_repr(items, items_html_str)
+
+
 def images_repr(
     images: "ImagesLayer",
     max_images: int = 12,
@@ -320,7 +336,7 @@ def parameter_comparison_repr(comparison: "ParameterComparisonResult", html: boo
                 selected = comparison.selections.get(step.step_index) == candidate.combination_id
                 label = f"Combination {candidate.combination_id}"
                 display_parameters = {key: value for key, value in candidate.parameters.items() if key != "raise_error"}
-                parameters = _json_to_html(display_parameters)
+                parameters = _yaml_to_html(display_parameters)
                 body.append(
                     _comparison_image_card(
                         candidate.images,

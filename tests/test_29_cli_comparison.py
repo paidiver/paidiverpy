@@ -14,7 +14,6 @@ def test_cli_arguments_expose_pipeline_and_comparison_reports() -> None:
     args = parser.parse_args(
         [
             "--compare",
-            "processing_comparison",
             "--comparison-output",
             "comparison-output",
             "--comparison-format",
@@ -24,7 +23,7 @@ def test_cli_arguments_expose_pipeline_and_comparison_reports() -> None:
         ]
     )
 
-    assert args.compare == "processing_comparison"
+    assert args.compare is True
     assert args.comparison_output == "comparison-output"
     assert args.comparison_format == "tiff"
     assert args.comparison_report == "comparison-report.html"
@@ -42,13 +41,12 @@ def test_run_comparison_exports_images_and_default_report(monkeypatch: pytest.Mo
     output_path = tmp_path / "comparison-output"
     cli.run_comparison(
         "config.yml",
-        "processing_comparison",
         output_path=str(output_path),
         image_format="tiff",
         report_path="",
     )
 
-    pipeline.compare_parameters.assert_called_once_with("processing_comparison")
+    pipeline.compare_parameters.assert_called_once_with()
     comparison.export_images.assert_called_once_with(output_path=str(output_path), image_format="tiff")
     comparison.export_report.assert_called_once_with(str(output_path / "report.html"))
 

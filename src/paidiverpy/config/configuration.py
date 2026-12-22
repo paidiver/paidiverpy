@@ -19,7 +19,7 @@ from paidiverpy.models.step_config import CustomConfig
 from paidiverpy.models.step_config import PositionConfig
 from paidiverpy.models.step_config import SamplingConfig
 from paidiverpy.models.step_config import StepConfig
-from paidiverpy.models.step_config import StepConfigUnion
+from paidiverpy.models.step_config import StepsConfig
 from paidiverpy.utils import formating_html
 from paidiverpy.utils.docker import is_running_in_docker
 from paidiverpy.utils.exceptions import raise_value_error
@@ -66,8 +66,8 @@ class Configuration:
         self.general: GeneralConfig | None = None
         self.is_remote = False
         self.output_is_remote = False
-        self.steps: list[StepConfigUnion] = []
-        self.parameter_comparisons: list[ParameterComparisonConfig] = []
+        self.steps: StepsConfig = StepsConfig()
+        self.parameter_comparisons: ParameterComparisonConfig | None = None
 
         if config_file_path:
             self._load_config_from_file(config_file_path)
@@ -117,14 +117,9 @@ class Configuration:
         self._load_parameter_comparisons(config_data)
 
     def _load_parameter_comparisons(self, config_data: dict[str, Any]) -> None:
-        """Load and validate optional parameter-comparison definitions."""
-        comparisons = [ParameterComparisonConfig(**item) for item in config_data.get("parameter_comparisons", [])]
-        names = [comparison.name for comparison in comparisons]
-        duplicates = sorted({name for name in names if names.count(name) > 1})
-        if duplicates:
-            msg = f"Parameter comparison names must be unique: {', '.join(duplicates)}"
-            raise_value_error(msg)
-        self.parameter_comparisons = comparisons
+        """Load and validate the optional parameter-comparison definition."""
+        comparison = config_data.get("parameter_comparisons")
+        self.parameter_comparisons = ParameterComparisonConfig(**comparison) if comparison else None
 
     @staticmethod
     def validate_config(config: dict[str, Any] | str | Path, local: bool = True) -> None:
@@ -363,7 +358,7 @@ class Configuration:
         else:
             result["steps"] = [step.to_dict() for step in self.steps]
         if self.parameter_comparisons:
-            result["parameter_comparisons"] = [comparison.to_dict() for comparison in self.parameter_comparisons]
+            result["parameter_comparisons"] = self.parameter_comparisons.to_dict()
         return result
 
     def __repr__(self) -> str:
