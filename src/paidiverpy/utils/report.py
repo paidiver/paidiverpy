@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from paidiverpy.utils import formating_html
 
 if TYPE_CHECKING:
-    from paidiverpy.pipeline.parameter_comparison import ParameterComparisonResult
+    from src.paidiverpy.pipeline.parameter_comparison.parameter_comparison import ParameterComparisonResult
     from paidiverpy.pipeline.pipeline import Pipeline
 
 
@@ -38,7 +38,7 @@ def export_comparison_report(comparison: ParameterComparisonResult, output_path:
     sections = [
         ("Comparison summary", summary),
         ("Results", formating_html.parameter_comparison_repr(comparison)),
-        ("Pipeline configuration", formating_html.config_repr(comparison._pipeline.config)),  # noqa: SLF001
+        ("Pipeline configuration", formating_html.config_repr(comparison.pipeline.config)),
     ]
     _write_report(output_path, f"PaidiverPy comparison report: {comparison.name}", sections)
 

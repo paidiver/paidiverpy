@@ -20,11 +20,11 @@ from paidiverpy.utils.data import NUM_DIMENSIONS_GREY
 
 if TYPE_CHECKING:
     import xarray as xr
+    from src.paidiverpy.pipeline.parameter_comparison.parameter_comparison import ParameterComparisonResult
     from paidiverpy import Paidiverpy
     from paidiverpy.config.configuration import Configuration
     from paidiverpy.images_layer import ImagesLayer
     from paidiverpy.metadata_parser import MetadataParser
-    from paidiverpy.pipeline.parameter_comparison import ParameterComparisonResult
 
 MAX_IMAGES_TO_SHOW = 12
 
@@ -317,7 +317,7 @@ def parameter_comparison_repr(comparison: "ParameterComparisonResult", html: boo
                 )
             )
             for candidate in step.combinations:
-                selected = comparison._selections.get(step.step_index) == candidate.combination_id  # noqa: SLF001
+                selected = comparison.selections.get(step.step_index) == candidate.combination_id
                 label = f"Combination {candidate.combination_id}"
                 display_parameters = {key: value for key, value in candidate.parameters.items() if key != "raise_error"}
                 parameters = _json_to_html(display_parameters)

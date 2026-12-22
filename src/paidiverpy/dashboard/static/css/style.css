@@ -515,6 +515,32 @@ details[open] summary {
   background: #e6eef0;
 }
 
+.comparison-editor { margin-top: 22px; }
+#comparison-editor { display: grid; gap: 14px; padding: 14px; }
+.comparison-edit-card { border: 1px solid var(--line); border-radius: 10px; background: #fbfcfc; }
+.comparison-edit-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.comparison-targets { display: grid; gap: 10px; padding: 0 14px 12px; }
+.comparison-target-row { display: grid; grid-template-columns: minmax(130px, 0.6fr) minmax(220px, 1.4fr) auto; align-items: end; gap: 8px; }
+.comparison-target-row label { display: grid; gap: 5px; color: var(--muted); font-size: 11px; font-weight: 750; }
+.comparison-target-row select,
+.comparison-target-row textarea,
+.comparison-export-controls select { width: 100%; border: 1px solid #cbd7dc; border-radius: 8px; padding: 8px; background: white; }
+.comparison-target-row textarea { min-height: 76px; resize: vertical; font: 11px / 1.4 var(--mono); }
+.add-comparison-target { margin: 0 14px 14px; }
+.comparison-export-controls { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #f7fafb; }
+.comparison-export-controls label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.comparison-step > h3 { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.comparison-image-group > h4 { margin: 16px 0 8px; }
+.comparison-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.comparison-result-card { display: grid; gap: 8px; align-content: start; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: white; }
+.comparison-result-card.selected { border: 2px solid var(--coral); box-shadow: 0 0 0 2px #ef765722; }
+.comparison-result-card.failed { border-color: var(--danger); }
+.comparison-result-card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #172a36; }
+.comparison-result-card pre { max-height: 180px; margin: 0; overflow: auto; border-radius: 7px; padding: 8px; background: #f3f7f8; font: 11px / 1.4 var(--mono); }
+.comparison-card-head { display: flex; justify-content: space-between; gap: 8px; }
+.comparison-card-head span { color: var(--coral); font-size: 11px; font-weight: 750; }
+.comparison-error { color: var(--danger); }
+
 /* ==========================================================
    10. YAML Editor
    ========================================================== */

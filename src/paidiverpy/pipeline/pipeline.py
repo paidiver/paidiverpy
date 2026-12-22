@@ -40,7 +40,7 @@ from paidiverpy.utils.logging_functions import VerboseLevel
 from paidiverpy.utils.parallellisation import parse_parallellisation_params
 
 if TYPE_CHECKING:
-    from paidiverpy.pipeline.parameter_comparison import ParameterComparisonResult
+    from src.paidiverpy.pipeline.parameter_comparison.parameter_comparison import ParameterComparisonResult
 
 STEP_WITHOUT_PARAMS = 2
 STEP_WITH_PARAMS = 3
@@ -100,13 +100,13 @@ class Pipeline(Paidiverpy):
             verbose=verbose,
         )
         self.event_callback = event_callback
-        self._progress_observer = ProgressObserver() if event_callback is None and self.verbose >= VerboseLevel.INFO else None
+        self.progress_observer = ProgressObserver() if event_callback is None and self.verbose >= VerboseLevel.INFO else None
         self.client = parse_parallellisation_params(self.config.general)
         if steps is None:
             steps = self._convert_config_to_steps()
         else:
             for step in steps:
-                step_name = self._get_step_name(step[1])
+                step_name = self.get_step_name(step[1])
                 name = step[0]
                 step[2]["name"] = name
                 step[2]["step_name"] = step_name
@@ -131,7 +131,7 @@ class Pipeline(Paidiverpy):
             ValueError: Invalid step format
         """
         started = perf_counter()
-        self._emit_event(RunEvent(type="pipeline_started"))
+        self.emit_event(RunEvent(type="pipeline_started"))
         try:
             self._validate_pipeline()
             self._validate_from_step(from_step)
@@ -140,11 +140,11 @@ class Pipeline(Paidiverpy):
 
             self._run_steps()
             compute_started = perf_counter()
-            self._emit_event(RunEvent(type="compute_started", phase="image_computation", message="Materializing image data"))
+            self.emit_event(RunEvent(type="compute_started", phase="image_computation", message="Materializing image data"))
             try:
                 self._compute_images()
             except Exception as exc:
-                self._emit_event(
+                self.emit_event(
                     RunEvent(
                         type="compute_failed",
                         phase="image_computation",
@@ -153,7 +153,7 @@ class Pipeline(Paidiverpy):
                     )
                 )
                 raise
-            self._emit_event(
+            self.emit_event(
                 RunEvent(
                     type="compute_completed",
                     phase="image_computation",
@@ -163,12 +163,12 @@ class Pipeline(Paidiverpy):
             if save_images:
                 self.save_images()
         except Exception as exc:
-            self._emit_event(RunEvent(type="pipeline_failed", duration_seconds=perf_counter() - started, message=str(exc)))
+            self.emit_event(RunEvent(type="pipeline_failed", duration_seconds=perf_counter() - started, message=str(exc)))
             raise
         finally:
             if self.client is not None and close_client:
                 self.client.close()
-        self._emit_event(RunEvent(type="pipeline_completed", duration_seconds=perf_counter() - started))
+        self.emit_event(RunEvent(type="pipeline_completed", duration_seconds=perf_counter() - started))
 
     def save_images(
         self,
@@ -180,13 +180,13 @@ class Pipeline(Paidiverpy):
         previous_callback = self.images.progress_callback
         resolved_output_path = output_path or self.config.general.output_path
         save_started = perf_counter()
-        self._emit_event(RunEvent(type="save_started", phase="image_saving"))
+        self.emit_event(RunEvent(type="save_started", phase="image_saving"))
         try:
-            if self.event_callback is not None or self._progress_observer is not None:
+            if self.event_callback is not None or self.progress_observer is not None:
                 self.images.progress_callback = self._emit_image_saving_progress
             super().save_images(step=step, image_format=image_format, output_path=output_path)
         except Exception as exc:
-            self._emit_event(
+            self.emit_event(
                 RunEvent(
                     type="save_failed",
                     phase="image_saving",
@@ -196,7 +196,7 @@ class Pipeline(Paidiverpy):
             )
             raise
         else:
-            self._emit_event(
+            self.emit_event(
                 RunEvent(
                     type="save_completed",
                     phase="image_saving",
@@ -206,8 +206,8 @@ class Pipeline(Paidiverpy):
             )
         finally:
             self.images.progress_callback = previous_callback
-            if self._progress_observer is not None:
-                self._progress_observer.close()
+            if self.progress_observer is not None:
+                self.progress_observer.close()
 
     def compare_parameters(
         self,
@@ -221,7 +221,7 @@ class Pipeline(Paidiverpy):
         Returns:
             Structured results for every compared step and parameter combination.
         """
-        from paidiverpy.pipeline.parameter_comparison import ParameterComparison  # noqa: PLC0415
+        from src.paidiverpy.pipeline.parameter_comparison.parameter_comparison import ParameterComparison  # noqa: PLC0415
 
         if isinstance(comparison, str):
             matches = [item for item in self.config.parameter_comparisons if item.name == comparison]
@@ -239,10 +239,10 @@ class Pipeline(Paidiverpy):
             if index <= self.runned_steps:
                 continue
 
-            step_name, step_class, step_params = self._get_steps_params(step)
+            step_name, step_class, step_params = self.get_steps_params(step)
             step_started = perf_counter()
-            step_type = self._get_step_name(step_class)
-            self._emit_event(
+            step_type = self.get_step_name(step_class)
+            self.emit_event(
                 RunEvent(
                     type="step_started",
                     step_index=index,
@@ -256,7 +256,7 @@ class Pipeline(Paidiverpy):
                 step_name,
                 step_class.__name__,
             )
-            step_params["step_name"] = self._get_step_name(step_class)
+            step_params["step_name"] = self.get_step_name(step_class)
             step_params["name"] = step_name
             loading_started: float | None = None
             try:
@@ -266,7 +266,7 @@ class Pipeline(Paidiverpy):
                         step_name=step_name,
                         parameters=step_params,
                     )
-                    if isinstance(step_instance, OpenLayer) and (self.event_callback is not None or self._progress_observer is not None):
+                    if isinstance(step_instance, OpenLayer) and (self.event_callback is not None or self.progress_observer is not None):
                         step_instance.progress_callback = self._emit_image_loading_progress
                     self.set_metadata(dataset_metadata={"input_path": str(self.config.general.input_path)})
                 elif step_class.__name__ == "CustomLayer":
@@ -283,7 +283,7 @@ class Pipeline(Paidiverpy):
                 self._finish_image_loading(loading_started)
             except Exception as exc:
                 self._finish_image_loading(loading_started, error=exc)
-                self._emit_event(
+                self.emit_event(
                     RunEvent(
                         type="step_failed",
                         step_index=index,
@@ -300,7 +300,7 @@ class Pipeline(Paidiverpy):
                 self.metadata = step_instance.metadata
                 self.runned_steps = index
             self.logger.debug("Step %s completed", index)
-            self._emit_event(
+            self.emit_event(
                 RunEvent(
                     type="step_completed",
                     step_index=index,
@@ -325,7 +325,7 @@ class Pipeline(Paidiverpy):
         if not isinstance(step_instance, OpenLayer):
             return None
         started = perf_counter()
-        self._emit_event(RunEvent(type="image_loading_started", phase="image_loading"))
+        self.emit_event(RunEvent(type="image_loading_started", phase="image_loading"))
         return started
 
     def _finish_image_loading(self, started: float | None, error: Exception | None = None) -> None:
@@ -350,9 +350,9 @@ class Pipeline(Paidiverpy):
                 duration_seconds=perf_counter() - started,
                 message=str(error) or type(error).__name__,
             )
-        self._emit_event(event)
+        self.emit_event(event)
 
-    def _emit_event(self, event: RunEvent) -> None:
+    def emit_event(self, event: RunEvent) -> None:
         """Notify an optional observer without coupling core execution to a UI.
 
         Args:
@@ -360,7 +360,7 @@ class Pipeline(Paidiverpy):
         """
         callback = self.event_callback
         if callback is None:
-            callback = self._progress_observer
+            callback = self.progress_observer
         if callback is not None:
             try:
                 callback(event)
@@ -375,7 +375,7 @@ class Pipeline(Paidiverpy):
             total (int): The total number of images to load.
             elapsed_seconds (float): The elapsed time in seconds since the loading started.
         """
-        self._emit_event(
+        self.emit_event(
             RunEvent(
                 type="progress",
                 phase="image_loading",
@@ -394,7 +394,7 @@ class Pipeline(Paidiverpy):
             total (int): The total number of images to save.
             elapsed_seconds (float): The elapsed time in seconds since the saving started.
         """
-        self._emit_event(
+        self.emit_event(
             RunEvent(
                 type="progress",
                 phase="image_saving",
@@ -410,7 +410,7 @@ class Pipeline(Paidiverpy):
         remaining = None
         if completed >= ETA_MIN_COMPLETED_TASKS and completed < total and elapsed_seconds > 0:
             remaining = (total - completed) * elapsed_seconds / completed
-        self._emit_event(
+        self.emit_event(
             RunEvent(
                 type="progress",
                 phase="image_computation",
@@ -433,7 +433,7 @@ class Pipeline(Paidiverpy):
                     dataset = self.client.gather(self.client.compute(self.images.images))
                 self.images.set_images(dataset)
             else:
-                if self.event_callback is not None or self._progress_observer is not None:
+                if self.event_callback is not None or self.progress_observer is not None:
                     progress = DaskProgressCallback(self._emit_image_computation_progress)
                 else:
                     progress = ProgressBar()
@@ -462,7 +462,7 @@ class Pipeline(Paidiverpy):
 
     def _can_safely_persist(self, collection: object) -> bool:
         """Return whether worker and driver memory have conservative persistence headroom."""
-        if self.event_callback is None and self._progress_observer is None:
+        if self.event_callback is None and self.progress_observer is None:
             return False
         output_bytes = self._estimate_collection_bytes(collection)
         if output_bytes is None or psutil is None:
@@ -602,7 +602,7 @@ class Pipeline(Paidiverpy):
         for index, step in enumerate(self.steps):
             if index <= self.runned_steps:
                 continue
-            _, step_class, step_params = self._get_steps_params(step)
+            _, step_class, step_params = self.get_steps_params(step)
             if step_class.__name__ == "CustomLayer":
                 dependencies.extend(_normalise_dependencies(step_params.get("dependencies")))
                 dependencies_path = step_params.get("dependencies_path")
@@ -610,7 +610,7 @@ class Pipeline(Paidiverpy):
                     dependencies_paths.append(dependencies_path)
         check_and_install_dependencies(dependencies, dependencies_paths)
 
-    def _get_steps_params(self, step: tuple[str, type, dict[str, Any]] | tuple[str, type]) -> tuple[str, type, dict[str, Any]]:
+    def get_steps_params(self, step: tuple[str, type, dict[str, Any]] | tuple[str, type]) -> tuple[str, type, dict[str, Any]]:
         """Get the parameters of the step.
 
         Args:
@@ -665,7 +665,7 @@ class Pipeline(Paidiverpy):
         """
         if not parameters.get("name"):
             parameters["name"] = step_name
-        parameters["step_name"] = self._get_step_name(step_class)
+        parameters["step_name"] = self.get_step_name(step_class)
         parameters["test"] = parameters.get("test", False)
         try:
             if index:
@@ -692,7 +692,7 @@ class Pipeline(Paidiverpy):
             self.logger.error(msg)
             raise ValueError(msg) from e
 
-    def _get_step_name(self, step_class: type) -> str:
+    def get_step_name(self, step_class: type) -> str:
         """Get the name of the step class.
 
         Args:

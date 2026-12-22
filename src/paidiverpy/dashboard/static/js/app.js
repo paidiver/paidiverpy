@@ -13,6 +13,8 @@ const state = {
     steps: [],
   },
   runId: null,
+  runKind: "pipeline",
+  comparisonResult: null,
   previewManifest: null,
   yamlLocations: [],
   memorySamples: [],
@@ -397,6 +399,90 @@ function setupAdd() {
     changed();
   };
 }
+
+function eligibleComparisonSteps() {
+  return state.config.steps
+    .map((item, index) => ({ index: index + 1, category: Object.keys(item)[0], data: Object.values(item)[0] }))
+    .filter((item) => ["colour", "convert"].includes(item.category));
+}
+function renderComparisons() {
+  const comparisons = state.config.parameter_comparisons || [],
+    root = $("#comparison-editor"),
+    chooser = $("#comparison-name");
+  root.innerHTML = "";
+  chooser.innerHTML = comparisons.length ? "" : '<option value="">No comparison configured</option>';
+  comparisons.forEach((comparison, comparisonIndex) => {
+    const option = document.createElement("option");
+    option.value = comparison.name;
+    option.textContent = comparison.name;
+    chooser.append(option);
+    const card = document.createElement("article");
+    card.className = "comparison-edit-card";
+    card.dataset.configPath = `parameter_comparisons[${comparisonIndex}]`;
+    card.innerHTML = `<div class="comparison-edit-head"><b>Comparison ${comparisonIndex + 1}</b><button class="icon-button comparison-remove">×</button></div><div class="form-grid comparison-basics"></div><div class="comparison-targets"></div><button class="add-comparison-target">＋ Add compared step</button>`;
+    const basics = $(".comparison-basics", card);
+    basics.append(
+      field({ name: "name", type: "string", description: "Unique comparison name." }, comparison.name, (value) => {
+        comparison.name = value || `comparison_${comparisonIndex + 1}`;
+        changed();
+      }, `parameter_comparisons[${comparisonIndex}].name`),
+      field({ name: "first", type: "integer", description: "Number of input images to compare." }, comparison.images?.first ?? 1, (value) => {
+        comparison.images = { first: value || 1 };
+        changed(false);
+      }, `parameter_comparisons[${comparisonIndex}].images.first`),
+      field({ name: "max_combinations", type: "integer", description: "Safety limit per step." }, comparison.max_combinations ?? 100, (value) => {
+        comparison.max_combinations = value || 100;
+        changed(false);
+      }, `parameter_comparisons[${comparisonIndex}].max_combinations`),
+    );
+    const targets = $(".comparison-targets", card);
+    for (const [targetIndex, target] of (comparison.steps || []).entries()) {
+      const row = document.createElement("div"),
+        options = eligibleComparisonSteps()
+          .map((step) => `<option value="${escapeHtml(step.data.name)}" ${String(target.step) === String(step.index) || target.step === step.data.name ? "selected" : ""}>${step.index}: ${escapeHtml(step.data.name || step.data.mode)}</option>`)
+          .join("");
+      row.className = "comparison-target-row";
+      row.innerHTML = `<label>Step<select>${options}</select></label><label>Parameter grid (JSON)<textarea spellcheck="false">${escapeHtml(JSON.stringify(target.param_grid || {}, null, 2))}</textarea></label><button class="icon-button">×</button>`;
+      $("select", row).onchange = (event) => { target.step = event.target.value; changed(false); };
+      $("textarea", row).onchange = (event) => {
+        try { target.param_grid = JSON.parse(event.target.value); changed(false); }
+        catch { toast("Parameter grid must be a JSON object of value lists"); }
+      };
+      $("button", row).onclick = () => { comparison.steps.splice(targetIndex, 1); changed(); };
+      targets.append(row);
+    }
+    $(".add-comparison-target", card).onclick = () => {
+      const step = eligibleComparisonSteps()[0];
+      if (!step) return toast("Add a colour or convert step before creating a comparison");
+      comparison.steps ??= [];
+      comparison.steps.push({ step: step.data.name, param_grid: {} });
+      changed();
+    };
+    $(".comparison-remove", card).onclick = () => {
+      comparisons.splice(comparisonIndex, 1);
+      if (!comparisons.length) delete state.config.parameter_comparisons;
+      changed();
+    };
+    root.append(card);
+  });
+  $("#run-comparison").disabled = !comparisons.length;
+}
+function setupComparisons() {
+  $("#add-comparison").onclick = (event) => {
+    event.stopPropagation();
+    const step = eligibleComparisonSteps()[0];
+    state.config.parameter_comparisons ??= [];
+    state.config.parameter_comparisons.push({
+      name: `comparison_${state.config.parameter_comparisons.length + 1}`,
+      strategy: "independent",
+      images: { first: 1 },
+      max_combinations: 100,
+      max_outputs: 300,
+      steps: step ? [{ step: step.data.name, param_grid: {} }] : [],
+    });
+    changed();
+  };
+}
 // -----------------------------------------------------------------------------
 // Configuration synchronization and validation
 // -----------------------------------------------------------------------------
@@ -406,6 +492,7 @@ async function changed(full = true) {
     renderGeneral();
     renderGeneralSteps();
     renderSteps();
+    renderComparisons();
   }
   const [yamlResult, valid] = await Promise.all([
     api("/api/config/yaml", {
@@ -562,6 +649,7 @@ function yamlEditing() {
         renderGeneral();
         renderGeneralSteps();
         renderSteps();
+        renderComparisons();
         renderSummary();
         const badge = $("#validation");
         badge.textContent = "Valid pipeline";
@@ -648,6 +736,8 @@ async function showPreviews() {
     select.disabled = !manifest.steps.length;
     fileSelect.disabled = !manifest.steps.length;
     $("#save-images").disabled = !manifest.steps.length;
+    $("#save-report").disabled = false;
+    $("#save-summary-report").disabled = false;
     select.onchange = renderPreviewStep;
     fileSelect.onchange = renderPreviewStep;
     const note = $("#history-note");
@@ -733,6 +823,114 @@ async function saveSelectedStep() {
     button.disabled = false;
     button.textContent = "Save images";
   }
+}
+async function waitForExport(exportId, successMessage) {
+  let messageCursor = 0;
+  while (true) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const result = await api("/api/exports/" + exportId);
+    for (const message of (result.messages || []).slice(messageCursor)) {
+      if (message.event === "run_event") handleRunEvent(message);
+      else if (message.event === "log") appendLog(message.message, message.level === "error" ? "log-error" : "");
+    }
+    messageCursor = (result.messages || []).length;
+    if (result.status === "complete") { toast(successMessage || `Export saved to ${result.output_path}`); return result; }
+    if (result.status === "failed") {
+      const error = result.messages.find((item) => item.event === "error");
+      throw new Error(error?.message || "Export failed");
+    }
+  }
+}
+async function savePipelineReport() {
+  const buttons = [$("#save-report"), $("#save-summary-report")];
+  for (const button of buttons) {
+    button.disabled = true;
+    button.textContent = "Exporting…";
+  }
+  try {
+    const started = await api(`/api/runs/${state.runId}/report`, { method: "POST" });
+    await waitForExport(started.export_id, "Pipeline report is ready");
+    window.open(`/api/exports/${started.export_id}/download`, "_blank");
+  } catch (error) { toast(error.message); }
+  finally {
+    for (const button of buttons) {
+      button.disabled = false;
+      button.textContent = "Export report";
+    }
+  }
+}
+async function showComparisonResults() {
+  if (!state.runId) return;
+  try { state.comparisonResult = await api(`/api/comparisons/${state.runId}`); }
+  catch (error) { if (!String(error.message).includes("not ready")) toast(error.message); return; }
+  const root = $("#comparison-results");
+  root.innerHTML = "";
+  for (const step of state.comparisonResult.steps) {
+    const section = document.createElement("section");
+    section.className = "comparison-step";
+    section.innerHTML = `<h3>Step ${step.index}: ${escapeHtml(step.name)}</h3>`;
+    step.original.forEach((original, imageIndex) => {
+      const group = document.createElement("div");
+      group.className = "comparison-image-group";
+      group.innerHTML = `<h4>${escapeHtml(original.filename)}</h4><div class="comparison-gallery"></div>`;
+      const gallery = $(".comparison-gallery", group), originalCard = document.createElement("article");
+      originalCard.className = "comparison-result-card original";
+      originalCard.innerHTML = `<b>Original input</b><a href="${original.url}" target="_blank"><img loading="lazy" src="${original.url}" alt="Original input"></a>`;
+      gallery.append(originalCard);
+      for (const candidate of step.combinations) {
+        const card = document.createElement("article"), image = candidate.images[imageIndex];
+        card.className = `comparison-result-card${candidate.selected ? " selected" : ""}${candidate.error ? " failed" : ""}`;
+        card.innerHTML = `<div class="comparison-card-head"><b>Combination ${candidate.id}</b>${candidate.selected ? "<span>Selected</span>" : ""}</div>${image ? `<a href="${image.url}" target="_blank"><img loading="lazy" src="${image.url}" alt="Combination ${candidate.id}"></a>` : `<p class="comparison-error">${escapeHtml(candidate.error || "No output")}</p>`}<pre>${escapeHtml(JSON.stringify(candidate.parameters, null, 2))}</pre><small>${candidate.duration_seconds.toFixed(2)} s</small><button ${candidate.error ? "disabled" : ""}>Select</button>`;
+        $("button", card).onclick = async () => {
+          await api(`/api/comparisons/${state.runId}/select`, { method: "POST", body: JSON.stringify({ step: step.index, combination: candidate.id }) });
+          await showComparisonResults();
+        };
+        gallery.append(card);
+      }
+      section.append(group);
+    });
+    root.append(section);
+  }
+  $("#apply-comparison").disabled = !state.comparisonResult.steps.some((step) => step.combinations.some((candidate) => candidate.selected));
+  $("#export-comparison").disabled = false;
+}
+async function runComparison() {
+  const name = $("#comparison-name").value;
+  if (!name) return toast("Configure a parameter comparison first");
+  try {
+    $('.tabs button[data-tab="comparison"]').click();
+    setBuilderLocked(true);
+    $("#run-comparison").disabled = true;
+    $("#comparison-results").innerHTML = '<p class="empty">Running comparison…</p>';
+    const result = await api("/api/comparisons/run", { method: "POST", body: JSON.stringify({ config: state.config, name }) });
+    state.runId = result.run_id;
+    state.runKind = "comparison";
+    state.comparisonResult = null;
+    $("#stop").disabled = false;
+    streamEvents();
+  } catch (error) { setBuilderLocked(false); $("#run-comparison").disabled = false; toast(error.message); }
+}
+async function applyComparison() {
+  try {
+    const result = await api(`/api/comparisons/${state.runId}/apply`, { method: "POST" });
+    state.config = result.config;
+    await changed();
+    toast("Selected parameters applied to the pipeline configuration");
+  } catch (error) { toast(error.message); }
+}
+async function exportComparison() {
+  const button = $("#export-comparison");
+  button.disabled = true;
+  button.textContent = "Exporting…";
+  try {
+    const started = await api("/api/comparisons/export", {
+      method: "POST",
+      body: JSON.stringify({ run_id: state.runId, combinations: $("#comparison-export-scope").value, image_format: $("#comparison-export-format").value, report: $("#comparison-export-report").checked }),
+    });
+    const result = await waitForExport(started.export_id);
+    if (result.report_path) window.open(`/api/exports/${started.export_id}/download`, "_blank");
+  } catch (error) { toast(error.message); }
+  finally { button.disabled = false; button.textContent = "Export results"; }
 }
 // -----------------------------------------------------------------------------
 // Memory chart and structured pipeline progress
@@ -890,6 +1088,7 @@ function appendRunEventLog(event) {
       image_computation: "computing images",
       image_loading: "loading images",
       image_saving: "saving images",
+      parameter_comparison: "comparing parameters",
     };
   if (event.type === "step_started") {
     const position = event.step_index == null ? "" : ` ${event.step_index + 1}`;
@@ -904,16 +1103,16 @@ function appendRunEventLog(event) {
       `Failed step: ${event.step_name || event.step_type || "unknown"}${event.message ? `: ${event.message}` : ""}`,
       "log-error",
     );
-  } else if (["image_loading_started", "compute_started", "save_started"].includes(event.type)) {
+  } else if (["image_loading_started", "compute_started", "save_started", "comparison_started"].includes(event.type)) {
     appendLog(`${label(phaseLabels[event.phase] || event.phase || "processing")}…`);
   } else if (
-    ["image_loading_completed", "compute_completed", "save_completed"].includes(event.type)
+    ["image_loading_completed", "compute_completed", "save_completed", "comparison_completed"].includes(event.type)
   ) {
     appendLog(
       `Completed ${phaseLabels[event.phase] || event.phase || "processing"}${duration}${event.message ? ` · ${event.message}` : ""}`,
       "log-success",
     );
-  } else if (["image_loading_failed", "compute_failed", "save_failed"].includes(event.type)) {
+  } else if (["image_loading_failed", "compute_failed", "save_failed", "comparison_failed"].includes(event.type)) {
     appendLog(
       `Failed ${phaseLabels[event.phase] || event.phase || "processing"}${event.message ? `: ${event.message}` : ""}`,
       "log-error",
@@ -933,9 +1132,15 @@ function handleRunEvent(event) {
       event.unit,
       event.estimated_remaining_seconds,
     );
+    if (event.phase === "parameter_comparison") {
+      $("#comparison-progress").hidden = false;
+      $("#comparison-progress-bar").max = Math.max(event.total || 1, 1);
+      $("#comparison-progress-bar").value = event.completed;
+      $("#comparison-progress-count").textContent = `${event.completed} / ${event.total ?? "?"} ${event.unit}`;
+    }
     return;
   }
-  if (kind === "image_loading_started" || kind === "save_started" || kind === "compute_started") {
+  if (["image_loading_started", "save_started", "compute_started", "comparison_started"].includes(kind)) {
     const phase = event.phase || (kind === "compute_started" ? "image_computation" : null);
     state.phaseFailed = false;
     showPipelineProgress(phase);
@@ -944,7 +1149,8 @@ function handleRunEvent(event) {
   if (
     kind === "image_loading_completed" ||
     kind === "save_completed" ||
-    kind === "compute_completed"
+    kind === "compute_completed" ||
+    kind === "comparison_completed"
   ) {
     const phase = event.phase || "image_computation";
     showPipelineProgress(phase, 1, 1, "phase");
@@ -955,7 +1161,7 @@ function handleRunEvent(event) {
     if (kind === "compute_completed") completePreparedSteps();
     return;
   }
-  if (kind === "image_loading_failed" || kind === "save_failed" || kind === "compute_failed") {
+  if (["image_loading_failed", "save_failed", "compute_failed", "comparison_failed"].includes(kind)) {
     stopPipelineProgress(event.phase, "failed", event.message || "See run log for details.");
     if (kind === "compute_failed") markPreparedStepsFailed();
     return;
@@ -1022,6 +1228,7 @@ function streamEvents() {
     if (event.event === "run_event") handleRunEvent(event);
     if (event.event === "memory_sample" || event.event === "memory_step") handleMemory(event);
     if (event.event === "previews_ready") await showPreviews();
+    if (event.event === "comparison_ready") await showComparisonResults();
     if (event.event === "complete") {
       appendLog(
         `Completed · previews ready for ${state.previewManifest?.steps.length || 0} retained step(s)`,
@@ -1038,7 +1245,10 @@ function streamEvents() {
       $("#run").disabled = false;
       $("#stop").disabled = true;
       setBuilderLocked(false);
-      await showPreviews();
+      if (state.runKind === "comparison") {
+        await showComparisonResults();
+        $("#run-comparison").disabled = false;
+      } else await showPreviews();
       source.close();
     }
   };
@@ -1061,11 +1271,14 @@ function runActions() {
       $("#image-step").disabled = true;
       $("#image-file").disabled = true;
       $("#save-images").disabled = true;
+      $("#save-report").disabled = true;
+      $("#save-summary-report").disabled = true;
       const result = await api("/api/run", {
         method: "POST",
         body: JSON.stringify({ config: state.config }),
       });
       state.runId = result.run_id;
+      state.runKind = "pipeline";
       $("#run").disabled = true;
       $("#stop").disabled = false;
       $("#run-state").textContent = "Starting";
@@ -1081,6 +1294,11 @@ function runActions() {
     $("#run-state").textContent = "Stopping";
   };
   $("#save-images").onclick = saveSelectedStep;
+  $("#save-report").onclick = savePipelineReport;
+  $("#save-summary-report").onclick = savePipelineReport;
+  $("#run-comparison").onclick = runComparison;
+  $("#apply-comparison").onclick = applyComparison;
+  $("#export-comparison").onclick = exportComparison;
   $("#clear").onclick = () => {
     $("#console").textContent = "";
     state.previewManifest = null;
@@ -1090,6 +1308,8 @@ function runActions() {
     $("#image-file").innerHTML = '<option value="">All images</option>';
     $("#image-file").disabled = true;
     $("#save-images").disabled = true;
+    $("#save-report").disabled = true;
+    $("#save-summary-report").disabled = true;
     $("#images").innerHTML =
       '<p class="empty">Processed previews will appear here after a successful run.</p>';
     $("#image-count").textContent = "No run yet";
@@ -1114,6 +1334,7 @@ async function init() {
   state.registry = await api("/api/registry");
   setupAdd();
   setupGeneralSteps();
+  setupComparisons();
   await Promise.all([changed(), loadDemos(), refreshSaved()]);
 }
 init().catch((e) => {

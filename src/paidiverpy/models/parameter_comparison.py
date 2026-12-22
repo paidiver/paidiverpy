@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import Field
 from pydantic import model_validator
 from paidiverpy.utils.base_model import BaseModel
+from paidiverpy.utils import formating_html
 
 
 class ComparisonImageSelection(BaseModel):
@@ -58,3 +59,11 @@ class ParameterComparisonConfig(BaseModel):
     steps: list[ParameterComparisonStep] = Field(min_length=1, description="Steps to compare")
     max_combinations: int = Field(100, ge=1, description="Maximum combinations allowed per step")
     max_outputs: int = Field(300, ge=1, description="Maximum generated image outputs")
+
+    def _repr_html_(self) -> str:
+        """Generate HTML representation of the configuration.
+
+        Returns:
+            str: The HTML representation of the configuration.
+        """
+        return formating_html.config_repr(self)

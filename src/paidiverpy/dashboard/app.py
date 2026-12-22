@@ -56,6 +56,22 @@ class ExportPayload(BaseModel):
     step: int
 
 
+class ComparisonRunPayload(ConfigPayload):
+    name: str
+
+
+class ComparisonSelectionPayload(BaseModel):
+    step: int
+    combination: int
+
+
+class ComparisonExportPayload(BaseModel):
+    run_id: str
+    image_format: str = "png"
+    combinations: str = "all"
+    report: bool = True
+
+
 class RunState:
     def __init__(self) -> None:
         self.process: subprocess.Popen[str] | None = None
@@ -204,6 +220,14 @@ def demos() -> list[dict[str, Any]]:
             "dataset_description": "2018 ROV benthic images from the Clarion-Clipperton Zone with CSV metadata.",
         },
         {
+            "id": "comparison",
+            "group": "Parameter tuning",
+            "title": "Compare blur and sharpening",
+            "description": "Review independent parameter grids, select preferred outputs and apply them to the pipeline.",
+            "dataset": "plankton_csv",
+            "dataset_description": "2023 DY157 pelagic plankton images from a vertically deployed red camera frame, with CSV metadata.",
+        },
+        {
             "id": "custom",
             "group": "Advanced",
             "title": "Custom MinMax algorithm",
@@ -300,6 +324,24 @@ def demo(demo_id: str) -> dict[str, Any]:
                 {"colour": {"name": "White balance", "mode": "colour_alteration", "params": {"method": "white_balance"}}},
                 {"colour": {"name": "Gaussian blur", "mode": "gaussian_blur", "params": {"sigma": 1.0}}},
                 {"colour": {"name": "Contrast", "mode": "contrast", "params": {}}},
+            ],
+        },
+        "comparison": {
+            "general": general("plankton_csv"),
+            "steps": [
+                {"colour": {"name": "Gaussian blur", "mode": "gaussian_blur", "params": {"sigma": 1.0}}},
+                {"colour": {"name": "Sharpen", "mode": "sharpen", "params": {"alpha": 1.5, "beta": -0.5}}},
+            ],
+            "parameter_comparisons": [
+                {
+                    "name": "processing_comparison",
+                    "strategy": "independent",
+                    "images": {"first": 1},
+                    "steps": [
+                        {"step": "Gaussian blur", "param_grid": {"sigma": [0.5, 1.0, 1.5]}},
+                        {"step": "Sharpen", "param_grid": {"alpha": [1.0, 1.5, 2.0], "beta": [-0.5]}},
+                    ],
+                }
             ],
         },
         "custom": {
@@ -418,6 +460,92 @@ def run_pipeline(payload: ConfigPayload) -> dict[str, str]:
     return {"run_id": run_id}
 
 
+@app.post("/api/comparisons/run")
+def run_comparison(payload: ComparisonRunPayload) -> dict[str, str]:
+    if state.process and state.process.poll() is None:
+        raise HTTPException(409, "A pipeline is already running")
+    issues = _validate(payload.config)
+    if issues:
+        raise HTTPException(422, issues[0]["message"])
+    if payload.name not in {item.get("name") for item in payload.config.get("parameter_comparisons", [])}:
+        raise HTTPException(400, "The selected parameter comparison is not defined")
+    run_id = uuid.uuid4().hex[:12]
+    run_dir = Path(tempfile.mkdtemp(prefix=f"paidiverpy-comparison-{run_id}-"))
+    config_path = run_dir / "config.yaml"
+    preview_path = run_dir / "previews"
+    config_path.write_text(yaml.safe_dump(payload.config, sort_keys=False), encoding="utf-8")
+    runs[run_id] = {
+        "config_path": config_path,
+        "preview_path": preview_path,
+        "kind": "comparison",
+        "comparison_name": payload.name,
+        "selections": {},
+    }
+    state.events.clear()
+    state.finished = False
+    state.run_id = run_id
+    state.process = subprocess.Popen(  # noqa: S603
+        [sys.executable, "-m", "paidiverpy.dashboard.runner", "--compare", str(config_path), str(preview_path), payload.name],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+    )
+    threading.Thread(target=_read_process, args=(state.process, run_id), daemon=True).start()
+    return {"run_id": run_id}
+
+
+@app.get("/api/comparisons/{run_id}")
+def comparison_results(run_id: str) -> dict[str, Any]:
+    safe = _safe_name(run_id)
+    run = runs.get(safe)
+    if not run or run.get("kind") != "comparison":
+        raise HTTPException(404, "Comparison run not found")
+    path = Path(run["preview_path"]) / "comparison.json"
+    if not path.is_file():
+        raise HTTPException(404, "Comparison results are not ready")
+    result = json.loads(path.read_text(encoding="utf-8"))
+    for step in result["steps"]:
+        for image in step["original"]:
+            image["url"] = f"/api/runs/{safe}/preview/{image['preview']}"
+        for candidate in step["combinations"]:
+            candidate["selected"] = run["selections"].get(str(step["index"])) == candidate["id"]
+            for image in candidate["images"]:
+                image["url"] = f"/api/runs/{safe}/preview/{image['preview']}"
+    return result
+
+
+@app.post("/api/comparisons/{run_id}/select")
+def select_comparison_result(run_id: str, payload: ComparisonSelectionPayload) -> dict[str, Any]:
+    run = runs.get(_safe_name(run_id))
+    if not run or run.get("kind") != "comparison":
+        raise HTTPException(404, "Comparison run not found")
+    result = comparison_results(run_id)
+    step = next((item for item in result["steps"] if item["index"] == payload.step), None)
+    candidate = next((item for item in step["combinations"] if item["id"] == payload.combination), None) if step else None
+    if candidate is None or candidate.get("error"):
+        raise HTTPException(400, "Only successful comparison combinations can be selected")
+    run["selections"][str(payload.step)] = payload.combination
+    return {"selections": dict(run["selections"])}
+
+
+@app.post("/api/comparisons/{run_id}/apply")
+def apply_comparison_results(run_id: str) -> dict[str, Any]:
+    run = runs.get(_safe_name(run_id))
+    if not run or run.get("kind") != "comparison":
+        raise HTTPException(404, "Comparison run not found")
+    if not run["selections"]:
+        raise HTTPException(400, "Select at least one combination before applying")
+    config = yaml.safe_load(Path(run["config_path"]).read_text(encoding="utf-8"))
+    result = comparison_results(run_id)
+    for step_index, combination_id in run["selections"].items():
+        step = next(item for item in result["steps"] if item["index"] == int(step_index))
+        candidate = next(item for item in step["combinations"] if item["id"] == combination_id)
+        step_data = next(iter(config["steps"][int(step_index) - 1].values()))
+        step_data["params"] = candidate["parameters"]
+    return {"config": config, "selections": dict(run["selections"])}
+
+
 @app.get("/api/runs/{run_id}/previews")
 def previews(run_id: str) -> dict[str, Any]:
     run = runs.get(_safe_name(run_id))
@@ -510,6 +638,68 @@ def export_images(payload: ExportPayload) -> dict[str, str]:
     return {"export_id": export_id}
 
 
+@app.post("/api/runs/{run_id}/report")
+def export_pipeline_report(run_id: str) -> dict[str, str]:
+    run = runs.get(_safe_name(run_id))
+    if not run or run.get("kind") == "comparison":
+        raise HTTPException(404, "Pipeline run not found")
+    export_id = uuid.uuid4().hex[:12]
+    output_path = OUTPUT_DIR / run_id / "pipeline-report.html"
+    process = subprocess.Popen(  # noqa: S603
+        [sys.executable, "-m", "paidiverpy.dashboard.runner", "--report", str(run["config_path"]), str(output_path)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+    )
+    with exports_lock:
+        exports[export_id] = {"status": "running", "output_path": str(output_path), "messages": [], "download": True}
+    threading.Thread(target=_read_export, args=(process, export_id, output_path), daemon=True).start()
+    return {"export_id": export_id}
+
+
+@app.post("/api/comparisons/export")
+def export_comparison(payload: ComparisonExportPayload) -> dict[str, str]:
+    run = runs.get(_safe_name(payload.run_id))
+    if not run or run.get("kind") != "comparison":
+        raise HTTPException(404, "Comparison run not found")
+    if payload.combinations not in {"all", "selected"}:
+        raise HTTPException(400, "Comparison export must be 'all' or 'selected'")
+    if payload.combinations == "selected" and not run["selections"]:
+        raise HTTPException(400, "Select at least one combination before exporting selected results")
+    export_id = uuid.uuid4().hex[:12]
+    output_path = OUTPUT_DIR / payload.run_id / "comparison-images"
+    report_path = OUTPUT_DIR / payload.run_id / "comparison-report.html" if payload.report else ""
+    process = subprocess.Popen(  # noqa: S603
+        [
+            sys.executable,
+            "-m",
+            "paidiverpy.dashboard.runner",
+            "--comparison-export",
+            str(run["config_path"]),
+            str(output_path),
+            str(run["comparison_name"]),
+            payload.image_format,
+            payload.combinations,
+            json.dumps(run["selections"]),
+            str(report_path),
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+    )
+    with exports_lock:
+        exports[export_id] = {
+            "status": "running",
+            "output_path": str(output_path),
+            "report_path": str(report_path),
+            "messages": [],
+        }
+    threading.Thread(target=_read_export, args=(process, export_id, output_path), daemon=True).start()
+    return {"export_id": export_id}
+
+
 @app.get("/api/exports/{export_id}")
 def export_status(export_id: str) -> dict[str, Any]:
     with exports_lock:
@@ -517,6 +707,18 @@ def export_status(export_id: str) -> dict[str, Any]:
         if not result:
             raise HTTPException(404, "Export not found")
         return {**result, "messages": list(result["messages"])}
+
+
+@app.get("/api/exports/{export_id}/download")
+def download_export(export_id: str) -> FileResponse:
+    with exports_lock:
+        result = exports.get(_safe_name(export_id))
+        if not result or result["status"] != "complete":
+            raise HTTPException(404, "Export is not ready")
+        path = Path(result.get("report_path") or result["output_path"])
+    if not path.is_file():
+        raise HTTPException(404, "Export does not contain a downloadable report")
+    return FileResponse(path, filename=path.name)
 
 
 @app.post("/api/run/stop")

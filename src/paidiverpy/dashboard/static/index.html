@@ -20,6 +20,7 @@
         <button data-tab="yaml">YAML</button>
         <button class="active" data-tab="log">Log</button>
         <button data-tab="images">Images</button>
+        <button data-tab="comparison">Comparison</button>
         <button data-tab="metadata">Metadata</button>
         <button data-tab="summary">Summary</button>
         <button data-tab="files">Demos</button>
@@ -79,6 +80,10 @@
           <select id="step-mode"></select>
           <button id="add-step">＋ Add step</button>
         </div>
+        <details class="settings comparison-editor">
+          <summary><span>Parameter comparisons</span><button id="add-comparison" type="button">＋ Add comparison</button></summary>
+          <div id="comparison-editor"></div>
+        </details>
       </section>
       <section class="content">
         <section class="panel" data-panel="yaml" hidden>
@@ -153,6 +158,7 @@
                 <option>No run yet</option>
               </select>
               <button id="save-images" disabled>Save images</button>
+              <button id="save-report" disabled>Export report</button>
               <span id="image-count" class="run-state">No run yet</span>
             </div>
           </div>
@@ -160,6 +166,27 @@
           <div id="images" class="image-grid">
             <p class="empty">Processed previews will appear here after a successful run.</p>
           </div>
+        </section>
+        <section class="panel" data-panel="comparison" hidden>
+          <div class="panel-head">
+            <div><h2>Parameter comparison</h2><p class="panel-description">Run configured grids, select candidates, and apply them to the pipeline.</p></div>
+            <div class="image-actions">
+              <select id="comparison-name"><option value="">No comparison configured</option></select>
+              <button id="run-comparison" disabled>Run comparison</button>
+              <button id="apply-comparison" disabled>Apply selections</button>
+            </div>
+          </div>
+          <div id="comparison-progress" class="pipeline-progress" hidden>
+            <div class="pipeline-progress-label"><span>Comparing parameters</span><span id="comparison-progress-count"></span></div>
+            <progress id="comparison-progress-bar" max="1" value="0"></progress>
+          </div>
+          <div class="comparison-export-controls">
+            <select id="comparison-export-scope"><option value="all">All combinations</option><option value="selected">Selected combinations</option></select>
+            <select id="comparison-export-format"><option>png</option><option>tiff</option><option>jpg</option></select>
+            <label><input id="comparison-export-report" type="checkbox" checked /> Include HTML report</label>
+            <button id="export-comparison" disabled>Export results</button>
+          </div>
+          <div id="comparison-results" class="comparison-results"><p class="empty">Configure and run a parameter comparison to review candidates.</p></div>
         </section>
         <section class="panel" data-panel="metadata" hidden>
           <div class="panel-head">
@@ -178,6 +205,7 @@
             <div>
               <h2>Pipeline summary</h2>
             </div>
+            <button id="save-summary-report" disabled>Export report</button>
           </div>
           <div id="summary" class="summary-grid"></div>
           <details class="settings investigation-summary">

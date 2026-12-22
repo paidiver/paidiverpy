@@ -207,7 +207,7 @@ def test_pipeline_save_images_emits_lifecycle_events_and_restores_callback(
     pipeline = Pipeline.__new__(Pipeline)
     events: list[RunEvent] = []
     pipeline.event_callback = events.append
-    pipeline._progress_observer = None  # noqa: SLF001
+    pipeline.progress_observer = None
     pipeline.images = Mock()
     pipeline.config = Mock()
     pipeline.config.general.output_path = "output"
@@ -258,12 +258,12 @@ def test_pipeline_reports_loading_lifecycle_and_step_failure(fail: bool) -> None
     pipeline.runned_steps = -1
     events: list[RunEvent] = []
     pipeline.event_callback = events.append
-    pipeline._progress_observer = None  # noqa: SLF001
+    pipeline.progress_observer = None
     pipeline.logger = logging.getLogger("test-pipeline-events")
     pipeline.config = Mock()
     pipeline.config.general.input_path = Path("images")
     pipeline.set_metadata = Mock()
-    pipeline._get_step_name = lambda step_class: step_class.__name__  # noqa: SLF001
+    pipeline.get_step_name = lambda step_class: step_class.__name__
 
     if fail:
         with pytest.raises(RuntimeError, match="image read failed"):
@@ -349,7 +349,7 @@ def test_pipeline_compute_with_progress_preserves_image_values(monkeypatch: pyte
         pipeline.client = None
         pipeline.n_jobs = 2
         pipeline.event_callback = event_callback
-        pipeline._progress_observer = None  # noqa: SLF001
+        pipeline.progress_observer = None
         images = Mock()
         pipeline.images = images
         images.images = da.arange(6, chunks="auto")
@@ -384,7 +384,7 @@ def test_local_dask_compute_emits_monotonic_task_progress() -> None:
     pipeline.n_jobs = 2
     events: list[RunEvent] = []
     pipeline.event_callback = events.append
-    pipeline._progress_observer = None  # noqa: SLF001
+    pipeline.progress_observer = None
     pipeline.images = Mock()
     pipeline.images.images = da.arange(20, chunks=2)
     pipeline.images.set_images.side_effect = lambda result: setattr(pipeline.images, "images", result[0])
@@ -416,7 +416,7 @@ def test_distributed_dask_compute_and_loading_emit_progress(monkeypatch: pytest.
     pipeline.client = client
     events: list[RunEvent] = []
     pipeline.event_callback = events.append
-    pipeline._progress_observer = None  # noqa: SLF001
+    pipeline.progress_observer = None
     pipeline.images = Mock()
     pipeline.images.images = object()
     pipeline._can_safely_persist = lambda _collection: True  # noqa: SLF001
@@ -459,7 +459,7 @@ def test_distributed_compute_falls_back_when_persist_is_unsafe() -> None:
     pipeline.use_dask = True
     pipeline.client = client
     pipeline.event_callback = Mock()
-    pipeline._progress_observer = None  # noqa: SLF001
+    pipeline.progress_observer = None
     pipeline.logger = Mock()
     pipeline.images = Mock()
     collection = object()
@@ -487,7 +487,7 @@ def test_distributed_persist_is_released_after_failure(monkeypatch: pytest.Monke
     pipeline = Pipeline.__new__(Pipeline)
     pipeline.client = client
     pipeline.event_callback = Mock()
-    pipeline._progress_observer = None  # noqa: SLF001
+    pipeline.progress_observer = None
 
     with pytest.raises(RuntimeError, match="worker failed"):
         pipeline._compute_distributed_with_progress(object())  # noqa: SLF001
@@ -510,7 +510,7 @@ def test_persist_safety_uses_worker_and_driver_headroom(monkeypatch: pytest.Monk
     pipeline = Pipeline.__new__(Pipeline)
     pipeline.client = client
     pipeline.event_callback = Mock()
-    pipeline._progress_observer = None  # noqa: SLF001
+    pipeline.progress_observer = None
     collection = Mock(nbytes=100 * 1024**2)
     monkeypatch.setattr("paidiverpy.pipeline.pipeline.psutil.virtual_memory", lambda: Mock(available=4 * gib))
 
@@ -542,7 +542,7 @@ def test_pipeline_compute_only_uses_dask_bar_without_event_consumer(monkeypatch:
     pipeline.client = None
     pipeline.n_jobs = 2
     pipeline.event_callback = (lambda _event: None) if consumer == "callback" else None
-    pipeline._progress_observer = Mock() if consumer == "observer" else None  # noqa: SLF001
+    pipeline.progress_observer = Mock() if consumer == "observer" else None
     pipeline.images = Mock()
     pipeline.images.images = object()
     monkeypatch.setattr("paidiverpy.pipeline.pipeline.dask.compute", lambda _images: object())
