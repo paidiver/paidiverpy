@@ -177,6 +177,7 @@ def test_compare_parameters_validates_step_references() -> None:
     with pytest.raises(ValueError, match="raw image-loading"):
         pipeline.compare_parameters(raw)
 
+
 def test_compare_parameters_validates_images_and_parameter_values() -> None:
     """Reject missing images and invalid candidates before returning partial results."""
     pipeline = Pipeline(config_file_path=CONFIG_PATH)
