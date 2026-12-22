@@ -2,6 +2,7 @@
 
 from pydantic import Field
 from paidiverpy.models.general_config import GeneralConfig
+from paidiverpy.models.parameter_comparison import ParameterComparisonConfig
 from paidiverpy.models.step_config import StepConfigUnion
 from paidiverpy.utils.base_model import BaseModel
 
@@ -11,3 +12,7 @@ class ConfigModel(BaseModel):
 
     general: GeneralConfig = Field(description="General configuration")
     steps: list[StepConfigUnion] | None = Field(default=None, description="List of step configurations")
+    parameter_comparisons: ParameterComparisonConfig | None = Field(
+        default=None,
+        description="Parameter comparison defined for this pipeline",
+    )

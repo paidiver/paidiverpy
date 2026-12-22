@@ -18,11 +18,14 @@ from paidiverpy.utils.data import NUM_CHANNELS_RGBA
 from paidiverpy.utils.data import NUM_DIMENSIONS
 from paidiverpy.utils.data import NUM_DIMENSIONS_GREY
 
-if TYPE_CHECKING:
+if TYPE_CHECKING:  # pragma: no cover
+    import xarray as xr
+    from src.paidiverpy.pipeline.parameter_comparison.parameter_comparison import ParameterComparisonResult
     from paidiverpy import Paidiverpy
     from paidiverpy.config.configuration import Configuration
     from paidiverpy.images_layer import ImagesLayer
     from paidiverpy.metadata_parser import MetadataParser
+    from paidiverpy.utils.base_model import BaseModel
 
 MAX_IMAGES_TO_SHOW = 12
 
@@ -193,6 +196,21 @@ def config_repr(config: "Configuration") -> str:
     return _obj_repr(config, config_html_str)
 
 
+def list_repr(items: list["BaseModel"], main_key: str) -> str:
+    """Generate HTML representation of a list of Base Model.
+
+    Args:
+        items (list): The list to represent.
+        main_key (str): The main key to represent the list.
+
+    Returns:
+        str: The HTML representation of the list.
+    """
+    items_dict = {main_key: [item.to_dict() for item in items]}
+    items_html_str = _yaml_to_html(items_dict)
+    return _obj_repr(items, items_html_str)
+
+
 def images_repr(
     images: "ImagesLayer",
     max_images: int = 12,
@@ -266,8 +284,115 @@ def images_repr(
     return _obj_repr(images, body, html=html)
 
 
+def parameter_comparison_repr(comparison: "ParameterComparisonResult", html: bool = False) -> str | HTML:
+    """Render original and candidate images from a parameter comparison.
+
+    Args:
+        comparison: Completed parameter comparison.
+        html: Return an IPython HTML object when true.
+
+    Returns:
+        A rich HTML comparison grid.
+    """
+    random_id = "".join([chr(np.random.default_rng().integers(97, 122)) for _ in range(3)])
+    style = """
+    <style>
+      .ppy-comparison-file { margin: 8px 0 4px 20px; font-weight: bold; }
+      .ppy-comparison-result { padding: 4px; border: 1px solid transparent; border-radius: 4px; }
+      .ppy-comparison-result.ppy-selected { border: 2px solid var(--ppy-font-color-brown); }
+      .ppy-comparison-result .ppy-images-img { margin-left: 0; }
+      .ppy-comparison-parameters { max-width: 220px; margin: 0 10px 10px 0; }
+      .ppy-comparison-parameters .ppy-json-block { font-size: 11px; white-space: pre-wrap; }
+      .ppy-comparison-badge { color: var(--ppy-font-color-brown); font-weight: bold; }
+    </style>
+    """
+    body = [style, f"<div class='ppy-h2'>Parameter comparison: {escape(comparison.name)}</div>"]
+    for step in comparison.steps:
+        body.append(
+            f"""
+            <div class='ppy-h2 ppy-images-step-header' onclick='toggleMetadata({step.step_index}, "{random_id}")'>
+                Step {step.step_index}: {escape(step.step_name)}
+                <span id='ppy-images-arrow-{random_id}-{step.step_index}'
+                    class='ppy-images-toggle-arrow ppy-font-color-brown'>▼</span>
+            </div>
+            <div id='ppy-images-metadata-{random_id}-{step.step_index}' class='ppy-images-metadata' style='display:block;'>
+            """
+        )
+        image_count = int(step.original.sizes.get("filename", 0))
+        for image_index in range(image_count):
+            filename = escape(str(step.original.filename.isel(filename=image_index).item()))
+            body.append(f"<div class='ppy-comparison-file'>{filename}</div><div class='ppy-images'>")
+            body.append(
+                _comparison_image_card(
+                    step.original,
+                    image_index,
+                    "Original input",
+                    random_id=random_id,
+                    step_index=step.step_index,
+                    result_id="original",
+                )
+            )
+            for candidate in step.combinations:
+                selected = comparison.selections.get(step.step_index) == candidate.combination_id
+                label = f"Combination {candidate.combination_id}"
+                display_parameters = {key: value for key, value in candidate.parameters.items() if key != "raise_error"}
+                parameters = _yaml_to_html(display_parameters)
+                body.append(
+                    _comparison_image_card(
+                        candidate.images,
+                        image_index,
+                        label,
+                        random_id=random_id,
+                        step_index=step.step_index,
+                        result_id=str(candidate.combination_id),
+                        details=parameters,
+                        error=candidate.error,
+                        selected=selected,
+                    )
+                )
+            body.append("</div>")
+        body.append("</div>")
+    return _obj_repr(comparison, "".join(body), html=html)
+
+
+def _comparison_image_card(
+    dataset: "xr.Dataset | None",
+    image_index: int,
+    label: str,
+    *,
+    random_id: str,
+    step_index: int,
+    result_id: str,
+    details: str = "",
+    error: str | None = None,
+    selected: bool = False,
+) -> str:
+    """Render one original or candidate image card."""
+    classes = "ppy-comparison-result ppy-selected" if selected else "ppy-comparison-result"
+    badge = "<span class='ppy-comparison-badge'>Selected</span>" if selected else ""
+    image_id = f"comparison-{random_id}-{step_index}-{image_index}-{result_id}"
+    if error or dataset is None:
+        content = f"<p class='ppy-p-error'>{escape(error or 'No output')}</p>"
+    else:
+        height = int(dataset["original_height"].isel(filename=image_index).item())
+        width = int(dataset["original_width"].isel(filename=image_index).item())
+        image_array = dataset["images"].isel(filename=image_index).data[:height, :width, :]
+        source = numpy_array_to_base64(image_array, (250, 250))
+        content = f"<img src='{source}' alt='{escape(label)}' class='ppy-images-img'>"
+    return f"""
+        <div class='{classes}'>
+            <p onclick='toggleImage("{image_id}", "{random_id}")' class='ppy-images-image-p'>
+                Image: {escape(label)} {badge}
+                <span id='ppy-images-arrow-{random_id}-{image_id}'
+                    class='ppy-images-toggle-arrow ppy-font-color-brown'>▼</span>
+            </p>
+            <div id='{image_id}'>{content}<div class='ppy-comparison-parameters'>{details}</div></div>
+        </div>
+    """
+
+
 def generate_single_image_html(
-    image_array: np.ndarray[Any, Any] | da.core.Array,
+    image_array: np.ndarray[Any, Any] | da.core.Array | None,
     height: int,
     width: int,
     filename: str,
@@ -291,7 +416,6 @@ def generate_single_image_html(
     Returns:
         str: The HTML for the image
     """
-    image_array = image_array[:height, :width, :]
     image_id = f"image-{random_id}-{step_index}-{image_index}"
     html = f"""
         <div>
@@ -301,6 +425,7 @@ def generate_single_image_html(
             </p>
         """
     if image_array is not None:
+        image_array = image_array[:height, :width, :]
         html += f"""
             <img id='{image_id}'
                 src='{numpy_array_to_base64(image_array, size)}'
@@ -411,11 +536,11 @@ def _json_to_html(data: dict[str, Any] | list[Any]) -> str:
     return f'<pre class="ppy-json-block">{render(data)}</pre>'
 
 
-def _yaml_to_html(data: dict[str, Any] | list[Any]) -> str:
+def _yaml_to_html(data: object) -> str:
     """Convert dict or list data to styled YAML in HTML.
 
     Args:
-        data (dict | list): The data to convert.
+        data: The data to convert.
 
     Returns:
         str: The HTML representation of the YAML data.
@@ -463,10 +588,10 @@ def style_json_yaml(value: Any) -> str:  # noqa: ANN401
     """
     if isinstance(value, str):
         output = f'<span class="ppy-json-string">"{escape(value)}"</span>'
-    elif isinstance(value, int | float):
-        output = f'<span class="ppy-json-number">{value}</span>'
     elif isinstance(value, bool):
         output = f'<span class="ppy-json-bool">{str(value).lower()}</span>'
+    elif isinstance(value, int | float):
+        output = f'<span class="ppy-json-number">{value}</span>'
     elif value is None:
         output = '<span class="ppy-json-null">null</span>'
     elif isinstance(value, pd.Series):

@@ -16,6 +16,7 @@ from paidiverpy.models.position_params import POSITION_LAYER_METHODS
 from paidiverpy.models.position_params import PositionParamsUnion
 from paidiverpy.models.sampling_params import SAMPLING_LAYER_METHODS
 from paidiverpy.models.sampling_params import SamplingParamsUnion
+from paidiverpy.utils import formating_html
 from paidiverpy.utils.base_model import BaseModel
 
 steps_params_mapping = {
@@ -166,3 +167,15 @@ class CustomConfig(BaseModel):
 
 
 StepConfigUnion = ColourConfig | ConvertConfig | CustomConfig | LibraryConfig | PositionConfig | SamplingConfig
+
+
+class StepsConfig(list[StepConfigUnion]):
+    """List of step configurations."""
+
+    def _repr_html_(self) -> str:
+        """Generate HTML representation of the configuration.
+
+        Returns:
+            str: The HTML representation of the configuration.
+        """
+        return formating_html.list_repr(self, "steps")

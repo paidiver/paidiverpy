@@ -19,7 +19,9 @@ Functions
    paidiverpy.utils.formating_html.metadata_repr
    paidiverpy.utils.formating_html.pipeline_repr
    paidiverpy.utils.formating_html.config_repr
+   paidiverpy.utils.formating_html.list_repr
    paidiverpy.utils.formating_html.images_repr
+   paidiverpy.utils.formating_html.parameter_comparison_repr
    paidiverpy.utils.formating_html.generate_single_image_html
    paidiverpy.utils.formating_html.numpy_array_to_base64
    paidiverpy.utils.formating_html.numpy_array_to_image_bytes
@@ -113,6 +115,36 @@ Module Contents
    ..
        !! processed by numpydoc !!
 
+.. py:function:: list_repr(items: list[paidiverpy.utils.base_model.BaseModel], main_key: str) -> str
+
+   
+   Generate HTML representation of a list of Base Model.
+
+   :param items: The list to represent.
+   :type items: list
+   :param main_key: The main key to represent the list.
+   :type main_key: str
+
+   :returns: The HTML representation of the list.
+   :rtype: str
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+   ..
+       !! processed by numpydoc !!
+
 .. py:function:: images_repr(images: paidiverpy.images_layer.ImagesLayer, max_images: int = 12, image_number: int | None = None, html: bool = False) -> str | IPython.display.HTML
 
    
@@ -147,7 +179,34 @@ Module Contents
    ..
        !! processed by numpydoc !!
 
-.. py:function:: generate_single_image_html(image_array: numpy.ndarray[Any, Any] | dask.array.core.Array, height: int, width: int, filename: str, step_index: int, image_index: int, size: tuple[int, int] | None, random_id: str) -> str
+.. py:function:: parameter_comparison_repr(comparison: src.paidiverpy.pipeline.parameter_comparison.parameter_comparison.ParameterComparisonResult, html: bool = False) -> str | IPython.display.HTML
+
+   
+   Render original and candidate images from a parameter comparison.
+
+   :param comparison: Completed parameter comparison.
+   :param html: Return an IPython HTML object when true.
+
+   :returns: A rich HTML comparison grid.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+   ..
+       !! processed by numpydoc !!
+
+.. py:function:: generate_single_image_html(image_array: numpy.ndarray[Any, Any] | dask.array.core.Array | None, height: int, width: int, filename: str, step_index: int, image_index: int, size: tuple[int, int] | None, random_id: str) -> str
 
    
    Generate HTML for a single image.

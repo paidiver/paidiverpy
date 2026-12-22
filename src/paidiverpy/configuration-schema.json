@@ -164,6 +164,59 @@
             "title": "ColourConfig",
             "type": "object"
         },
+        "ComparisonImageSelection": {
+            "description": "Select the images used by a parameter comparison.",
+            "properties": {
+                "filenames": {
+                    "anyOf": [
+                        {
+                            "items": {
+                                "type": "string"
+                            },
+                            "type": "array"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "description": "Image filenames to compare",
+                    "title": "Filenames"
+                },
+                "indices": {
+                    "anyOf": [
+                        {
+                            "items": {
+                                "type": "integer"
+                            },
+                            "type": "array"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "description": "Zero-based image indices to compare",
+                    "title": "Indices"
+                },
+                "first": {
+                    "anyOf": [
+                        {
+                            "minimum": 1,
+                            "type": "integer"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ],
+                    "default": null,
+                    "description": "Use the first number of images",
+                    "title": "First"
+                }
+            },
+            "title": "ComparisonImageSelection",
+            "type": "object"
+        },
         "ContrastAdjustmentParams": {
             "description": "Parameters for contrast adjustment.",
             "properties": {
@@ -1221,6 +1274,66 @@
             "title": "NormalizeParams",
             "type": "object"
         },
+        "ParameterComparisonConfig": {
+            "description": "Configuration for an independent parameter comparison.",
+            "properties": {
+                "name": {
+                    "description": "Unique comparison name",
+                    "minLength": 1,
+                    "title": "Name",
+                    "type": "string"
+                },
+                "images": {
+                    "$ref": "#/$defs/ComparisonImageSelection"
+                },
+                "steps": {
+                    "description": "Steps to compare",
+                    "items": {
+                        "$ref": "#/$defs/ParameterComparisonStep"
+                    },
+                    "minItems": 1,
+                    "title": "Steps",
+                    "type": "array"
+                }
+            },
+            "required": [
+                "steps"
+            ],
+            "title": "ParameterComparisonConfig",
+            "type": "object"
+        },
+        "ParameterComparisonStep": {
+            "description": "A pipeline step and the parameter values to compare.",
+            "properties": {
+                "step": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "integer"
+                        }
+                    ],
+                    "description": "Pipeline step name or zero-based index",
+                    "title": "Step"
+                },
+                "param_grid": {
+                    "additionalProperties": {
+                        "items": {},
+                        "type": "array"
+                    },
+                    "description": "Candidate values for each parameter",
+                    "title": "Param Grid",
+                    "type": "object"
+                }
+            },
+            "required": [
+                "step",
+                "param_grid"
+            ],
+            "title": "ParameterComparisonStep",
+            "type": "object"
+        },
         "PositionConfig": {
             "description": "Position configuration model.",
             "properties": {
@@ -1875,6 +1988,18 @@
             "default": null,
             "description": "List of step configurations",
             "title": "Steps"
+        },
+        "parameter_comparisons": {
+            "anyOf": [
+                {
+                    "$ref": "#/$defs/ParameterComparisonConfig"
+                },
+                {
+                    "type": "null"
+                }
+            ],
+            "default": null,
+            "description": "Parameter comparison defined for this pipeline"
         }
     },
     "required": [

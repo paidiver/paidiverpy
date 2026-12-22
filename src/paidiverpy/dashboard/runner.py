@@ -220,9 +220,70 @@ def _write_previews(pipeline: Pipeline, preview_dir: Path, started_at: float, li
     return manifest
 
 
-def main() -> int:
-    export_mode = len(sys.argv) > 1 and sys.argv[1] == "--export"
-    offset = 2 if export_mode else 1
+def _comparison_image_preview(dataset, image_index: int, path: Path) -> dict[str, object]:  # noqa: ANN001
+    height = int(dataset["original_height"].isel(filename=image_index).item())
+    width = int(dataset["original_width"].isel(filename=image_index).item())
+    filename = str(dataset["filename"].isel(filename=image_index).item())
+    array = dataset["images"].isel(filename=image_index).data[:height, :width, :]
+    image_bytes, image_format = numpy_array_to_image_bytes(array, (640, 640))
+    preview_path = path.with_suffix(f".{image_format.lower()}")
+    preview_path.parent.mkdir(parents=True, exist_ok=True)
+    preview_path.write_bytes(image_bytes)
+    return {
+        "filename": filename,
+        "width": width,
+        "height": height,
+        "preview": preview_path.relative_to(path.parents[2]).as_posix(),
+    }
+
+
+def _write_comparison_previews(comparison, preview_dir: Path) -> dict[str, object]:  # noqa: ANN001
+    preview_dir.mkdir(parents=True, exist_ok=True)
+    steps = []
+    for step in comparison.steps:
+        step_dir = preview_dir / f"step-{step.step_index}"
+        originals = [
+            _comparison_image_preview(step.original, index, step_dir / "original" / str(index))
+            for index in range(int(step.original.sizes.get("filename", 0)))
+        ]
+        combinations = []
+        for candidate in step.combinations:
+            images = []
+            if candidate.images is not None:
+                images = [
+                    _comparison_image_preview(
+                        candidate.images,
+                        index,
+                        step_dir / f"combination-{candidate.combination_id}" / str(index),
+                    )
+                    for index in range(int(candidate.images.sizes.get("filename", 0)))
+                ]
+            combinations.append(
+                {
+                    "id": candidate.combination_id,
+                    "parameters": candidate.parameters,
+                    "duration_seconds": candidate.duration_seconds,
+                    "error": candidate.error,
+                    "images": images,
+                }
+            )
+        steps.append(
+            {
+                "index": step.step_index,
+                "name": step.step_name,
+                "type": step.step_type,
+                "original": originals,
+                "combinations": combinations,
+            }
+        )
+    result = {"name": comparison.name, "steps": steps}
+    (preview_dir / "comparison.json").write_text(json.dumps(result), encoding="utf-8")
+    return result
+
+
+def main() -> int:  # noqa: PLR0915 - command dispatcher keeps the subprocess protocol in one place
+    mode = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith("--") else "--run"
+    offset = 2 if mode != "--run" else 1
     config_path = Path(sys.argv[offset]).resolve()
     target_path = Path(sys.argv[offset + 1]).resolve()
     logger = logging.getLogger("paidiverpy")
@@ -237,14 +298,36 @@ def main() -> int:
         emit("status", state="running", message="Loading pipeline")
         pipeline = Pipeline(config_file_path=str(config_path), logger=logger, event_callback=monitor.handle)
         monitor.pipeline = pipeline
-        emit("status", state="running", message="Processing images")
-        pipeline.run(close_client=False, save_images=False)
-        if export_mode:
+        if mode == "--compare":
+            emit("status", state="running", message="Comparing parameters")
+            comparison = pipeline.compare_parameters()
+            result = _write_comparison_previews(comparison, target_path)
+            emit("comparison_ready", result=result)
+            emit("complete", count=sum(len(step["combinations"]) for step in result["steps"]))
+        elif mode == "--comparison-export":
+            image_format = sys.argv[offset + 2]
+            selection_mode = sys.argv[offset + 3]
+            selections = json.loads(sys.argv[offset + 4])
+            report_path = sys.argv[offset + 5]
+            comparison = pipeline.compare_parameters()
+            for step, combination in selections.items():
+                comparison.select(int(step), int(combination))
+            comparison.export_images(target_path, image_format=image_format, combinations=selection_mode)
+            if report_path:
+                comparison.export_report(report_path)
+            emit("export_complete", output_path=str(target_path), report_path=report_path or None)
+        else:
+            emit("status", state="running", message="Processing images")
+            pipeline.run(close_client=False, save_images=False)
+        if mode == "--export":
             step = int(sys.argv[offset + 2])
             target_path.mkdir(parents=True, exist_ok=True)
             pipeline.save_images(step=step, output_path=str(target_path))
             emit("export_complete", step=step, output_path=str(target_path))
-        else:
+        elif mode == "--report":
+            pipeline.export_report(target_path)
+            emit("export_complete", output_path=str(target_path))
+        elif mode == "--run":
             manifest = _write_previews(pipeline, target_path, started_at)
             emit("previews_ready", manifest=manifest)
             emit("complete", count=sum(int(step["count"]) for step in manifest["steps"]))

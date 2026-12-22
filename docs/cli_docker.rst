@@ -15,12 +15,13 @@ Paidiverpy exposes a single command-line entrypoint:
 
       paidiverpy [OPTIONS]
 
-The CLI supports four main workflows:
+The CLI supports five main workflows:
 
 1. Run an image-processing pipeline from a YAML configuration file.
 2. Validate a configuration file.
 3. Run benchmark tests.
 4. Launch the browser-based dashboard.
+5. Run and export a configured parameter comparison.
 
 
 CLI Arguments
@@ -55,6 +56,20 @@ Supported arguments:
 - ``--reload`` (flag)
      Reload the dashboard when source files change.
 
+- ``--compare`` (flag)
+     Run the ``parameter_comparisons`` object from the configuration instead
+     of the normal pipeline.
+
+- ``--output-format`` (string)
+     Saved image format for a normal pipeline or parameter comparison.
+     Default: ``png``.
+
+- ``--report`` (optional string)
+     Write an HTML report for a normal pipeline or parameter comparison. No
+     report is generated when this option is omitted. When supplied without a
+     path, the default filename is ``pipeline_report.html`` for a pipeline and
+     ``comparison_report.html`` for a comparison.
+
 
 Run a Pipeline
 --------------
@@ -81,6 +96,41 @@ To validate a config file without running the full pipeline:
       paidiverpy -c examples/config_files/config_simple.yml --validate
 
 This is useful for CI checks and quick local verification.
+
+
+Run a Parameter Comparison
+--------------------------
+
+The comparison must be defined in the YAML configuration. Run it with:
+
+.. code-block:: bash
+
+      paidiverpy -c examples/config_files/config_parameter_comparison.yml --compare
+
+By default, all successful combinations are exported as full-resolution PNG
+images to the pipeline's configured ``general.output_path``. The normal
+pipeline uses that same destination and format convention. Change the shared
+format and request a report with:
+
+.. code-block:: bash
+
+      paidiverpy \
+           -c examples/config_files/config_parameter_comparison.yml \
+           --compare \
+           --output-format tiff \
+           --report comparison_report.html
+
+The CLI performs the comparison and export but does not choose or apply a
+candidate. Use the Python API or dashboard for interactive selection. See
+:ref:`parameter_comparison` for configuration details.
+
+The same options apply to a normal pipeline:
+
+.. code-block:: bash
+
+      paidiverpy -c examples/config_files/config_simple.yml \
+           --output-format jpg \
+           --report pipeline_report.html
 
 
 Run Benchmark Tests

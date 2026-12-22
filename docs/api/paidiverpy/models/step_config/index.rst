@@ -22,6 +22,7 @@ Classes
    paidiverpy.models.step_config.ConvertConfig
    paidiverpy.models.step_config.SamplingConfig
    paidiverpy.models.step_config.CustomConfig
+   paidiverpy.models.step_config.StepsConfig
 
 
 Module Contents
@@ -244,6 +245,32 @@ Module Contents
 
    
    Custom configuration model.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+   ..
+       !! processed by numpydoc !!
+
+.. py:class:: StepsConfig
+
+   Bases: :py:obj:`list`\ [\ :py:obj:`StepConfigUnion`\ ]
+
+
+   
+   List of step configurations.
 
 
 

@@ -88,6 +88,31 @@ Notebook Examples
 
                     :fas:`file-arrow-down` Download notebook
 
+    .. grid-item-card:: Compare processing parameters
+        :img-top: _static/nb_examples_3.png
+
+        |mode_standard|
+        ^^^
+        Compare parameter grids, select candidates, and export full-resolution results
+        +++
+        .. grid:: 2 2 2 2
+
+            .. grid-item::
+
+                .. button-link:: https://nbviewer.org/github/paidiver/paidiverpy/blob/main/examples/example_notebooks/parameter_comparison.ipynb
+                    :color: primary
+                    :outline:
+
+                    :fas:`eye` Online viewer
+
+            .. grid-item::
+
+                .. button-link:: https://github.com/paidiver/paidiverpy/blob/main/examples/example_notebooks/parameter_comparison.ipynb
+                    :color: primary
+                    :outline:
+
+                    :fas:`file-arrow-down` Download notebook
+
     .. grid-item-card:: Run pipeline in test mode
         :img-top: _static/nb_examples_4.png
 
