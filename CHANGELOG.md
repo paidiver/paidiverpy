@@ -6,13 +6,19 @@
 
 **Closed issues:**
 
+- Bug with export ifdo is adding a new uuid for the images and image-set [\#256](https://github.com/paidiver/paidiverpy/issues/256)
+- Implement parameter grid search and visual comparison of processing results [\#253](https://github.com/paidiver/paidiverpy/issues/253)
+- Improve processing progress indicators and execution feedback [\#251](https://github.com/paidiver/paidiverpy/issues/251)
 - Create reusable pipeline templates for common scientific use cases [\#250](https://github.com/paidiver/paidiverpy/issues/250)
 - Improve documentation with visual examples of image processing methods [\#248](https://github.com/paidiver/paidiverpy/issues/248)
 - Incorrect image colours when exporting images processed by custom algorithms [\#247](https://github.com/paidiver/paidiverpy/issues/247)
+- Prepare workshop material for end users workshops [\#191](https://github.com/paidiver/paidiverpy/issues/191)
 - Autoapi on the documentation is generation classes twice \(with and without relative paths\) [\#189](https://github.com/paidiver/paidiverpy/issues/189)
 
 **Merged pull requests:**
 
+- Correct docker path [\#259](https://github.com/paidiver/paidiverpy/pull/259) ([soutobias](https://github.com/soutobias))
+- 253 implement parameter grid search and visual comparison of processing results [\#257](https://github.com/paidiver/paidiverpy/pull/257) ([soutobias](https://github.com/soutobias))
 - 248 improve documentation with visual examples of image processing methods [\#254](https://github.com/paidiver/paidiverpy/pull/254) ([soutobias](https://github.com/soutobias))
 - 247 incorrect image colours when exporting images processed by custom algorithms [\#252](https://github.com/paidiver/paidiverpy/pull/252) ([soutobias](https://github.com/soutobias))
 
