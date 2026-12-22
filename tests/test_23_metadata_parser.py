@@ -5,8 +5,10 @@ import json
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from typing import NoReturn
+from unittest.mock import Mock
 import pandas as pd
 import pytest
+from paidiverpy.metadata_parser import ifdo_tools
 from paidiverpy.metadata_parser import metadata_parser as metadata_module
 from paidiverpy.metadata_parser.metadata_parser import MetadataParser
 from tests.utils import FakePath
@@ -76,6 +78,20 @@ def test_metadata_parser_export_metadata_exception_path(monkeypatch: pytest.Monk
 
     with pytest.raises(ValueError, match="Failed to export metadata"):
         parser.export_metadata(output_format="csv", output_path="unused")
+
+
+def test_metadata_parser_preserves_generated_ifdo_identifiers(monkeypatch: pytest.MonkeyPatch):
+    """Store generated iFDO UUIDs in the parser metadata before conversion."""
+    parser = MetadataParser.__new__(MetadataParser)
+    parser.metadata = pd.DataFrame({"filename": ["a.jpg"], "ID": [1], "flag": [0]})
+    parser.dataset_metadata = {"image-set-name": "example"}
+    monkeypatch.setattr(MetadataParser, "convert_metadata_to", Mock())
+
+    parser.export_metadata(output_format="ifdo", output_path="unused")
+
+    assert "image-set-uuid" in parser.dataset_metadata
+    assert "image-uuid" in parser.metadata.columns
+    assert ifdo_tools._is_uuid(parser.metadata.loc[0, "image-uuid"])  # noqa: SLF001
 
 
 def test_metadata_parser_prepare_metadata_logs_aggregate_warning(monkeypatch: pytest.MonkeyPatch):

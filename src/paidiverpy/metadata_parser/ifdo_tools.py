@@ -82,6 +82,7 @@ def convert_to_ifdo(dataset_metadata: dict[str, Any], metadata: pd.DataFrame, ou
         metadata (pd.DataFrame): Metadata to convert.
         output_path (str): Path to save the converted metadata.
     """
+    ensure_ifdo_identifiers(dataset_metadata, metadata)
     ifdo_version = dataset_metadata.get("image-set-ifdo-version", LAST_IFDO_VERSION)
     ifdo_schema = load_json_schema(ifdo_version)
     image_set_header, missing_fields_header = parse_ifdo_header(dataset_metadata, ifdo_schema, metadata)
@@ -123,6 +124,42 @@ def _serialize_timestamps(value: object) -> object:
     return value
 
 
+def ensure_ifdo_identifiers(dataset_metadata: dict[str, Any], metadata: pd.DataFrame) -> None:
+    """Create missing iFDO identifiers once and preserve them in the metadata.
+
+    Existing valid UUIDs are retained. Missing or invalid image UUIDs are
+    generated deterministically from the image-set UUID and filename so that
+    repeated exports produce identical identifiers.
+
+    Args:
+        dataset_metadata: Image-set metadata updated in place.
+        metadata: Per-image metadata updated in place.
+    """
+    image_set_uuid = dataset_metadata.setdefault("image-set-uuid", str(uuid.uuid4()))
+    try:
+        namespace = uuid.UUID(str(image_set_uuid))
+    except (ValueError, TypeError, AttributeError):
+        namespace = uuid.uuid5(uuid.NAMESPACE_URL, str(image_set_uuid))
+
+    if "image-uuid" not in metadata.columns:
+        metadata["image-uuid"] = pd.NA
+    for index, row in metadata.iterrows():
+        image_uuid = row.get("image-uuid")
+        if not _is_uuid(image_uuid):
+            image_id = row.get("ID")
+            image_uuid = image_id if _is_uuid(image_id) else uuid.uuid5(namespace, str(row.get("filename", index)))
+        metadata.loc[index, "image-uuid"] = str(image_uuid)
+
+
+def _is_uuid(value: object) -> bool:
+    """Return whether a value is a valid UUID string."""
+    try:
+        uuid.UUID(str(value))
+    except (ValueError, TypeError, AttributeError):
+        return False
+    return True
+
+
 def parse_ifdo_items(metadata: pd.DataFrame, ifdo_schema: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     """Parse iFDO items from metadata.
 
@@ -145,9 +182,7 @@ def parse_ifdo_items(metadata: pd.DataFrame, ifdo_schema: dict[str, Any]) -> tup
         for key in exif_data:
             if key not in metadata.columns:
                 metadata[key] = list(exif_data[key].values())
-    if metadata["ID"].dtype == "int64":
-        metadata["image-uuid"] = pd.Series((str(uuid.uuid4()) for _ in range(len(metadata))), index=metadata.index)
-    else:
+    if "image-uuid" not in metadata.columns:
         metadata["image-uuid"] = metadata["ID"].astype(str)
     metadata_list = metadata.to_dict(orient="records")
     for item in metadata_list:
