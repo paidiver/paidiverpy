@@ -13,6 +13,7 @@ import pandas as pd
 from shapely.geometry import Point
 from paidiverpy.config.configuration import Configuration
 from paidiverpy.metadata_parser.ifdo_tools import convert_to_ifdo
+from paidiverpy.metadata_parser.ifdo_tools import ensure_ifdo_identifiers
 from paidiverpy.metadata_parser.ifdo_tools import format_ifdo_validation_error
 from paidiverpy.metadata_parser.ifdo_tools import validate_ifdo
 from paidiverpy.utils import formating_html
@@ -179,6 +180,8 @@ class MetadataParser:
         if output_format.lower() not in ["csv", "json", "ifdo"]:
             logger.error("Unsupported output format: %s", output_format)
             raise_value_error(f"Unsupported output format: {output_format}")
+        if output_format.lower() == "ifdo":
+            ensure_ifdo_identifiers(dataset_metadata, metadata)
         try:
             MetadataParser.convert_metadata_to(
                 dataset_metadata=dataset_metadata, metadata=metadata, output_path=output_path, output_format=output_format, from_step=from_step
@@ -309,7 +312,7 @@ class MetadataParser:
         metadata = pd.DataFrame.from_dict(metadata["image-set-items"], orient="index")
         metadata = metadata.reset_index().rename(columns={"index": "filename"})
         if "image-uuid" in metadata.columns:
-            metadata = metadata.rename(columns={"image-uuid": "ID"})
+            metadata["ID"] = metadata["image-uuid"]
         else:
             metadata["ID"] = pd.Series((str(uuid.uuid4()) for _ in range(len(metadata))), index=metadata.index)
 

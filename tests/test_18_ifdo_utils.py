@@ -22,6 +22,7 @@ def _ifdo_schema() -> dict:
             "headerFields": {
                 "properties": {
                     "image-set-name": {"type": "string", "description": "set"},
+                    "image-set-uuid": {"type": "string", "description": "uuid"},
                     "image-set-handle": {"type": "string", "description": "handle"},
                     "image-datetime": {"type": "string", "description": "dt"},
                     "image-latitude": {"type": "number", "description": 0.0},
@@ -41,7 +42,7 @@ def _ifdo_schema() -> dict:
                 }
             },
         },
-        "properties": {"image-set-header": {"required": ["image-set-name"]}},
+        "properties": {"image-set-header": {"required": ["image-set-name", "image-set-uuid"]}},
     }
 
 
@@ -155,6 +156,30 @@ class TestIFDOUtilsClass(BaseTestClass):
                     metadata,
                 )
                 assert header_2["image-set-handle"] == input_path
+
+    def test_ifdo_export_preserves_generated_identifiers(self):
+        """Generate missing UUIDs once and reuse them across exports."""
+        schema = _ifdo_schema()
+        existing_uuid = "123e4567-e89b-12d3-a456-426614174000"
+        metadata = pd.DataFrame({"filename": ["a.jpg", "b.jpg"], "ID": [1, existing_uuid]})
+        dataset_metadata = {"image-set-name": "example"}
+        with tempfile.TemporaryDirectory() as tmpdir, pytest.MonkeyPatch.context() as monkeypatch:
+            first_path = Path(tmpdir) / "first.json"
+            second_path = Path(tmpdir) / "second.json"
+            monkeypatch.setattr(ifdo_tools, "load_json_schema", lambda _version: schema)
+            monkeypatch.setattr(ifdo_tools, "validate_ifdo", lambda **_kwargs: [])
+
+            ifdo_tools.convert_to_ifdo(dataset_metadata, metadata, str(first_path))
+            generated = metadata["image-uuid"].tolist()
+            ifdo_tools.convert_to_ifdo(dataset_metadata, metadata, str(second_path))
+
+            first = json.loads(first_path.read_text(encoding="utf-8"))
+            second = json.loads(second_path.read_text(encoding="utf-8"))
+            assert first["image-set-header"]["image-set-uuid"] == dataset_metadata["image-set-uuid"]
+            assert first["image-set-header"]["image-set-uuid"] == second["image-set-header"]["image-set-uuid"]
+            assert generated == metadata["image-uuid"].tolist()
+            assert metadata.loc[1, "image-uuid"] == existing_uuid
+            assert first["image-set-items"] == second["image-set-items"]
 
     def test_ifdo_parse_validation_errors_invalid_uuid_and_fallback_message(self):
         """Test the parse_validation_errors function with invalid UUID and fallback message."""
